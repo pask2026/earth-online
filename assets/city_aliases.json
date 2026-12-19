@@ -1,0 +1,611 @@
+{
+ "东京": [
+  "dongjing"
+ ],
+ "首尔": [
+  "shouer"
+ ],
+ "北京": [
+  "beijing",
+  "北京",
+  "北京市",
+  "京"
+ ],
+ "上海": [
+  "shanghai",
+  "上海",
+  "上海市",
+  "沪",
+  "sh"
+ ],
+ "香港": [
+  "xianggang",
+  "香港特别行政区",
+  "hk"
+ ],
+ "台北": [
+  "taibei",
+  "台湾",
+  "台湾省",
+  "台湾地区"
+ ],
+ "马尼拉": [
+  "manila",
+  "mnl"
+ ],
+ "曼谷": [
+  "mangu"
+ ],
+ "新加坡": [
+  "xinjiapo",
+  "xjp"
+ ],
+ "雅加达": [
+  "yajiada",
+  "yjd"
+ ],
+ "河内": [
+  "henei"
+ ],
+ "胡志明市": [
+  "huzhimingshi",
+  "hzms"
+ ],
+ "金边": [
+  "jinbian"
+ ],
+ "万象": [
+  "wanxiang"
+ ],
+ "仰光": [
+  "yangguang"
+ ],
+ "吉隆坡": [
+  "jilongpo",
+  "jlp"
+ ],
+ "新德里": [
+  "xindeli",
+  "xdl"
+ ],
+ "孟买": [
+  "mengmai"
+ ],
+ "卡拉奇": [
+  "kalaqi",
+  "klq"
+ ],
+ "迪拜": [
+  "dibai"
+ ],
+ "德黑兰": [
+  "deheilan",
+  "dhl"
+ ],
+ "利雅得": [
+  "liyade",
+  "lyd"
+ ],
+ "伊斯坦布尔": [
+  "yisitanbuer",
+  "ystbe"
+ ],
+ "莫斯科": [
+  "mosike",
+  "msk"
+ ],
+ "开罗": [
+  "kailuo"
+ ],
+ "拉各斯": [
+  "lagesi",
+  "lgs"
+ ],
+ "内罗毕": [
+  "neiluobi",
+  "nlb"
+ ],
+ "约翰内斯堡": [
+  "yuehanneisibao",
+  "yhnsb"
+ ],
+ "开普敦": [
+  "kaipudun",
+  "kpd"
+ ],
+ "巴黎": [
+  "bali"
+ ],
+ "伦敦": [
+  "lundun"
+ ],
+ "柏林": [
+  "bolin"
+ ],
+ "马德里": [
+  "madeli",
+  "mdl"
+ ],
+ "罗马": [
+  "luoma"
+ ],
+ "斯德哥尔摩": [
+  "sidegeermo",
+  "sdgem"
+ ],
+ "华沙": [
+  "huasha"
+ ],
+ "基辅": [
+  "jifu"
+ ],
+ "纽约": [
+  "niuyue"
+ ],
+ "芝加哥": [
+  "zhijiage",
+  "zjg"
+ ],
+ "多伦多": [
+  "duolunduo",
+  "dld"
+ ],
+ "温哥华": [
+  "wengehua",
+  "wgh"
+ ],
+ "洛杉矶": [
+  "luoshanji",
+  "lsj"
+ ],
+ "旧金山": [
+  "jiujinshan",
+  "jjs"
+ ],
+ "休斯敦": [
+  "xiusidun",
+  "xsd"
+ ],
+ "墨西哥城": [
+  "moxigecheng",
+  "mxgc"
+ ],
+ "迈阿密": [
+  "maiami",
+  "mam"
+ ],
+ "波哥大": [
+  "bogeda",
+  "bgd"
+ ],
+ "利马": [
+  "lima"
+ ],
+ "圣保罗": [
+  "shengbaoluo",
+  "sbl"
+ ],
+ "里约热内卢": [
+  "liyuereneilu",
+  "lyrnl"
+ ],
+ "布宜诺斯艾利斯": [
+  "buyinuosiailisi",
+  "bynsals"
+ ],
+ "圣地亚哥": [
+  "shengdiyage",
+  "sdyg"
+ ],
+ "悉尼": [
+  "xini"
+ ],
+ "墨尔本": [
+  "moerben",
+  "meb"
+ ],
+ "珀斯": [
+  "posi"
+ ],
+ "奥克兰": [
+  "aokelan",
+  "akl"
+ ],
+ "檀香山": [
+  "tanxiangshan",
+  "txs"
+ ],
+ "安克雷奇": [
+  "ankeleiqi",
+  "aklq"
+ ],
+ "雷克雅未克": [
+  "leikeyaweike",
+  "lkywk"
+ ],
+ "奥斯陆": [
+  "aosilu",
+  "asl"
+ ],
+ "赫尔辛基": [
+  "heerxinji",
+  "hexj"
+ ],
+ "都柏林": [
+  "doubolin",
+  "dbl"
+ ],
+ "里斯本": [
+  "lisiben",
+  "lsb"
+ ],
+ "雅典": [
+  "yadian"
+ ],
+ "亚的斯亚贝巴": [
+  "yadesiyabeiba",
+  "ydsybb"
+ ],
+ "卡萨布兰卡": [
+  "kasabulanka",
+  "ksblk"
+ ],
+ "达喀尔": [
+  "dakaer",
+  "dke"
+ ],
+ "阿拉木图": [
+  "alamutu",
+  "almt"
+ ],
+ "乌兰巴托": [
+  "wulanbatuo",
+  "wlbt"
+ ],
+ "加德满都": [
+  "jiademandou",
+  "jdmd"
+ ],
+ "加尔各答": [
+  "jiaergeda",
+  "jegd"
+ ],
+ "成都": [
+  "chengdu",
+  "四川",
+  "四川省"
+ ],
+ "西安": [
+  "xian",
+  "陕西",
+  "陕西省"
+ ],
+ "武汉": [
+  "wuhan",
+  "湖北",
+  "湖北省",
+  "东湖",
+  "east lake",
+  "donghu"
+ ],
+ "广州": [
+  "guangzhou",
+  "广东",
+  "广东省"
+ ],
+ "深圳": [
+  "shenzhen"
+ ],
+ "平壤": [
+  "pingrang"
+ ],
+ "塔什干": [
+  "tashigan",
+  "tsg"
+ ],
+ "巴格达": [
+  "bageda",
+  "bgd"
+ ],
+ "喀布尔": [
+  "kabuer",
+  "kbe"
+ ],
+ "重庆": [
+  "chongqing",
+  "重庆",
+  "重庆市",
+  "渝"
+ ],
+ "南京": [
+  "nanjing",
+  "江苏",
+  "江苏省"
+ ],
+ "杭州": [
+  "hangzhou",
+  "浙江",
+  "浙江省"
+ ],
+ "哈尔滨": [
+  "haerbin",
+  "heb",
+  "黑龙江",
+  "黑龙江省"
+ ],
+ "郑州": [
+  "zhengzhou",
+  "河南",
+  "河南省"
+ ],
+ "昆明": [
+  "kunming",
+  "云南",
+  "云南省"
+ ],
+ "乌鲁木齐": [
+  "wulumuqi",
+  "wlmq",
+  "新疆",
+  "新疆维吾尔自治区",
+  "乌市",
+  "乌鲁木齐市",
+  "urumqi",
+  "xj"
+ ],
+ "拉萨": [
+  "lasa",
+  "西藏",
+  "西藏自治区"
+ ],
+ "呼和浩特": [
+  "huhehaote",
+  "hhht",
+  "内蒙古",
+  "内蒙古自治区",
+  "内蒙",
+  "neimenggu"
+ ],
+ "沈阳": [
+  "shenyang",
+  "辽宁",
+  "辽宁省"
+ ],
+ "青岛": [
+  "qingdao"
+ ],
+ "厦门": [
+  "xiamen"
+ ],
+ "南宁": [
+  "nanning",
+  "广西",
+  "广西壮族自治区"
+ ],
+ "长沙": [
+  "changsha",
+  "湖南",
+  "湖南省"
+ ],
+ "合肥": [
+  "hefei",
+  "安徽",
+  "安徽省"
+ ],
+ "福州": [
+  "fuzhou",
+  "福建",
+  "福建省"
+ ],
+ "南昌": [
+  "nanchang",
+  "江西",
+  "江西省"
+ ],
+ "贵阳": [
+  "guiyang",
+  "贵州",
+  "贵州省"
+ ],
+ "海口": [
+  "haikou",
+  "海南",
+  "海南省"
+ ],
+ "太原": [
+  "taiyuan",
+  "山西",
+  "山西省"
+ ],
+ "石家庄": [
+  "shijiazhuang",
+  "sjz",
+  "河北",
+  "河北省",
+  "石家庄市"
+ ],
+ "济南": [
+  "jinan",
+  "山东",
+  "山东省"
+ ],
+ "大连": [
+  "dalian"
+ ],
+ "兰州": [
+  "lanzhou",
+  "甘肃",
+  "甘肃省"
+ ],
+ "银川": [
+  "yinchuan",
+  "宁夏",
+  "宁夏回族自治区"
+ ],
+ "西宁": [
+  "xining",
+  "青海",
+  "青海省"
+ ],
+ "长春": [
+  "changchun",
+  "吉林",
+  "吉林省"
+ ],
+ "天津": [
+  "tianjin",
+  "天津",
+  "天津市",
+  "津"
+ ],
+ "澳门": [
+  "aomen",
+  "澳门特别行政区",
+  "macau"
+ ],
+ "苏州": [
+  "suzhou",
+  "苏州市"
+ ],
+ "无锡": [
+  "wuxi",
+  "无锡市"
+ ],
+ "宁波": [
+  "ningbo",
+  "宁波市"
+ ],
+ "温州": [
+  "wenzhou",
+  "温州市"
+ ],
+ "泉州": [
+  "quanzhou",
+  "泉州市"
+ ],
+ "东莞": [
+  "dongguan",
+  "东莞市"
+ ],
+ "佛山": [
+  "foshan",
+  "佛山市"
+ ],
+ "珠海": [
+  "zhuhai",
+  "珠海市"
+ ],
+ "三亚": [
+  "sanya",
+  "三亚市"
+ ],
+ "桂林": [
+  "guilin",
+  "桂林市"
+ ],
+ "喀什": [
+  "kashi",
+  "喀什地区",
+  "喀什市"
+ ],
+ "伊宁": [
+  "yining",
+  "伊犁",
+  "伊犁哈萨克自治州",
+  "伊宁市"
+ ],
+ "吐鲁番": [
+  "tulufan",
+  "tlf",
+  "吐鲁番市"
+ ],
+ "克拉玛依": [
+  "kelamayi",
+  "klmy",
+  "克拉玛依市"
+ ],
+ "哈密": [
+  "hami",
+  "哈密市"
+ ],
+ "阿克苏": [
+  "akesu",
+  "aks",
+  "阿克苏地区",
+  "阿克苏市"
+ ],
+ "库尔勒": [
+  "kuerlei",
+  "kel",
+  "巴音郭楞",
+  "库尔勒市"
+ ],
+ "石河子": [
+  "shihezi",
+  "shz",
+  "石河子市"
+ ],
+ "昌吉": [
+  "changji",
+  "昌吉回族自治州",
+  "昌吉市"
+ ],
+ "阿勒泰": [
+  "aleitai",
+  "alt",
+  "阿勒泰地区",
+  "阿勒泰市"
+ ],
+ "和田": [
+  "hetian",
+  "和田地区",
+  "和田市"
+ ],
+ "塔城": [
+  "tacheng",
+  "塔城地区",
+  "塔城市"
+ ],
+ "伊犁": [
+  "yili",
+  "伊犁哈萨克自治州"
+ ],
+ "博乐": [
+  "bole",
+  "博尔塔拉",
+  "博乐市"
+ ],
+ "大阪": [
+  "daban",
+  "大阪市",
+  "osaka"
+ ],
+ "釜山": [
+  "fushan",
+  "釜山广域市",
+  "busan"
+ ],
+ "景德镇": [
+  "jingdezhen",
+  "jdz",
+  "景德镇市",
+  "瓷都"
+ ],
+ "上饶": [
+  "shangrao",
+  "上饶市",
+  "sr"
+ ],
+ "乌鲁木齐天山区": [
+  "wulumuqitianshanqu",
+  "wlmqtsq",
+  "乌鲁木齐天山区",
+  "乌鲁木齐市天山区",
+  "天山区",
+  "乌市天山区",
+  "tianshan",
+  "tianshanqu",
+  "tianshan district",
+  "urumqi tianshan"
+ ]
+}

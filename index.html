@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050a0d">
+  <meta name="description" content="地球 ONLINE — 一张可交互的三维世界地图：全息模式以 27.5 万枚陆地层级粒子与近 2 万点城市灯火构成青蓝全息地球，地形随高程起伏；写实模式是真实卫星影像战术地球。支持中文、拼音与省区搜索定位，拖动、缩放、点选任意地点，实时读取经纬度、UTM 与 MGRS 坐标，伴随英文女声双语简报，并可一键切换中文女声。">
+  <title>地球 ONLINE · 世界地图终端</title>
+  <link rel="preload" href="./assets/fonts/rajdhani-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/kata-han-black.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <link id="milCss" rel="stylesheet" href="./military.css" disabled>
+  <link rel="stylesheet" href="./shared.css">
+  <link rel="stylesheet" href="./mobile.css?v=3">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three/three.module.js",
+      "three/addons/": "./vendor/three/addons/"
+    }
+  }
+  </script>
+</head>
+<body data-theme="tech" data-lang="en">
+<div id="viewport">
+  <main id="stage" aria-label="地球 ONLINE · 可交互三维世界地图">
+    <!-- ---------------------------------------------------------- backdrop -->
+    <div class="bg" aria-hidden="true">
+      <div class="bg-glow"></div>
+      <div class="bg-topo"></div>
+      <div class="bg-grid"></div>
+      <div class="radar-sweep"></div>
+      <div class="bg-vignette"></div>
+      <div class="bg-grain"></div>
+    </div>
+
+    <!-- ---------------------------------------------------------- 3D scene -->
+    <canvas id="gl" tabindex="0" role="application" aria-label="地球 ONLINE 可旋转、可缩放的三维地球；点击地表可读取经纬度、UTM 与 MGRS 坐标"></canvas>
+
+    <!-- ---------------------------------------------------------- HUD -->
+    <div id="hud">
+      <div class="sheet-deco" aria-hidden="true">
+        <div class="sheet-code">SHEET 50R-NV · SERIES L7018 · ED. 03 <span>//</span> 地球 ONLINE 战术图层 · 仅供地理演示</div>
+        <div class="ruler ruler-l"><b>30°40′N</b><b>30°30′N</b><b>30°20′N</b><b>30°10′N</b><b>30°00′N</b></div>
+        <div class="ruler ruler-r"><b>114°40′E</b><b>114°30′E</b><b>114°20′E</b><b>114°10′E</b><b>114°00′E</b></div>
+        <i class="corner c-tl"></i><i class="corner c-tr"></i><i class="corner c-bl"></i><i class="corner c-br"></i>
+      </div>
+
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-main" id="brandMain">EARTH ONLINE</span>
+          <span class="brand-slash">/</span>
+          <span class="brand-sub" id="brandSub">WORLD SERVER TERMINAL</span>
+        </div>
+        <div class="topbar-center">
+          <div class="search-wrap" id="searchWrap">
+            <svg class="search-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.3 10.3L14 14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <input class="search-input" id="searchInput" type="text" placeholder="搜索城市 / 拼音 / 省区 / 地标 / 经纬度" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-label="搜索地点并飞抵定位（支持中文、拼音、省份、国家、地标与经纬度）" aria-expanded="false" aria-autocomplete="list" aria-controls="searchResults" aria-haspopup="listbox">
+            <kbd class="search-kbd" aria-hidden="true">/</kbd>
+            <button class="search-clear" id="searchClear" type="button" aria-label="清空搜索" title="清空搜索" hidden>×</button>
+            <div class="search-results" id="searchResults" role="listbox" aria-label="搜索结果" hidden></div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="clock"><small>北京时间</small><span id="clock">--:--:--</span></span>
+          <button class="ghost-btn voice-btn" id="voiceBtn" type="button" aria-pressed="false" title="播放 / 暂停开屏简报（首次点击或拖动地球时自动开始）">
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="voiceLabel">英文女声</span>
+          </button>
+          <div class="lang-switch" id="langSwitch" role="group" aria-label="语音语言">
+            <button class="lang-opt" type="button" data-lang="zh" aria-pressed="false" title="中文女声简报">中文</button>
+            <button class="lang-opt on" type="button" data-lang="en" aria-pressed="true" title="英文女声简报（默认）">英文</button>
+          </div>
+          <div class="theme-switch" id="themeSwitch" role="group" aria-label="界面主题">
+            <button class="theme-opt on" type="button" data-theme="tech" aria-pressed="true" title="全息模式：青蓝粒子全息地球（T）"><i class="sw sw-tech" aria-hidden="true"></i>全息</button>
+            <button class="theme-opt" type="button" data-theme="military" aria-pressed="false" title="写实模式：真实地球与战术地图（T）"><i class="sw sw-mil" aria-hidden="true"></i>写实</button>
+          </div>
+          <button class="ghost-btn" id="soundBtn" type="button" aria-pressed="false" title="开启 / 关闭地球 Online 背景音">
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="soundLabel">背景音 关</span>
+          </button>
+          <button class="ghost-btn icon-only" id="fullBtn" type="button" aria-label="切换全屏" title="全屏">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M1.5 4.5V1.5H4.5M7.5 1.5H10.5V4.5M10.5 7.5V10.5H7.5M4.5 10.5H1.5V7.5" stroke="currentColor" stroke-width="1.1" stroke-linecap="square"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="hero" aria-label="地球 ONLINE 世界地图与当前视轴">
+        <div class="eyebrow"><span class="amber-bar"></span><span id="eyebrowMain">EARTH ONLINE</span><em id="eyebrowZh">世界地图 · 全息视角</em></div>
+        <h1 id="heroTitle">地球
+ONLINE</h1>
+        <div class="hero-latin" id="heroLatin">HOLOGRAPHIC WORLD · 3D</div>
+        <p class="hero-copy" id="heroCopy">欢迎登录地球 Online。这颗 45 亿岁的服务器仍在运行——拖动世界，缩放地图，点选任意坐标，看看你此刻在线的地方。</p>
+        <div class="view-axis">
+          <div class="axis-label"><span id="axisLabelZh">当前视轴</span><em id="axisLabelEn">YOUR CURRENT VIEW AXIS</em><i aria-hidden="true"></i></div>
+          <div class="axis-coords"><span id="axisLat">30.57°N</span><b>/</b><span id="axisLon">114.38°E</span></div>
+          <div class="axis-sub"><span id="axisPlace">武汉 · 东湖</span><em class="axis-zh">视轴中心</em><span class="axis-alt" id="axisAlt">视距 402 km</span></div>
+        </div>
+        <div class="hero-hint" aria-label="操作提示">
+          <div><i class="k k-zh">拖动</i><span id="hintDrag">拖动旋转星球</span></div>
+          <div><i class="k k-zh">滚轮</i><span id="hintScroll">滚轮 / 双指缩放视距</span></div>
+          <div><i class="k k-zh">点击</i><span id="hintClick">点击地球读取坐标</span></div>
+          <div><i class="k k-zh">搜索</i><span>按 <b>/</b> 或 <b>Ctrl K</b> 搜城市 / 拼音 / 省区 / 地标</span></div>
+          <div><i class="k">[&nbsp;]</i><span>调节亮度</span> · <i class="k">T</i> <span>切换主题</span></div>
+        </div>
+      </section>
+
+      <aside class="readout" id="readout" aria-live="polite" aria-label="目标参考读数">
+        <div class="readout-head"><span id="readoutHeadMain">WORLD COORDINATE</span><em id="readoutHeadZh">世界坐标</em></div>
+        <div class="readout-empty" id="readEmpty">
+          <div class="reticle" aria-hidden="true"><i></i><i></i><span></span></div>
+          <div class="empty-title" id="emptyTitle">选择世界坐标</div>
+          <div class="empty-latin" id="emptyLatin">SELECT A LOCATION ON EARTH</div>
+          <p id="emptyCopy">点击地球上的任意位置，或拖动世界自由探索——游戏仍在进行，而你在其中。</p>
+          <div class="empty-coords tech-only">
+            <div><span>视角原点 ORIGIN</span><b>东湖 · 30.57°N / 114.38°E</b></div>
+            <div><span>坐标基准 DATUM</span><b>WGS 84 · 实时计算</b></div>
+          </div>
+          <div class="empty-coords mil-only">
+            <div><span>起图点 ORIGIN</span><b>东湖 · 30.57°N / 114.38°E</b></div>
+            <div><span>图幅分带 GRID ZONE</span><b>50R · UTM 投影</b></div>
+            <div><span>坐标基准 DATUM</span><b>WGS 84 · 实时解算</b></div>
+          </div>
+        </div>
+        <div class="readout-data" id="readData" hidden>
+          <div class="r-place"><span id="rPlace">武汉 · 东湖</span><small id="rPlaceLatin">WUHAN · EAST LAKE</small></div>
+          <div class="r-coords">
+            <div><label><em>LAT</em> 纬度</label><span id="rLat">30.57°N</span></div>
+            <div><label><em>LON</em> 经度</label><span id="rLon">114.38°E</span></div>
+          </div>
+          <div class="r-geo">
+            <div><label>UTM / 通用横轴墨卡托</label><b id="rUtm">50R 248845E 3384567N</b></div>
+            <div><label>MGRS / 军用方格坐标</label><b id="rMgrs">50R KL 48845 84567</b></div>
+          </div>
+          <div class="r-dms" id="rDms">N 30°34′12″ · E 114°22′48″</div>
+          <div class="r-grid">
+            <div><label>REGION / 所在地区</label><b id="rRegion">中国 · 湖北</b></div>
+            <div><label>LOCAL TIME / 地方时</label><b id="rTime">UTC+8 · 20:00</b></div>
+            <div><label>STANDOFF / 视距</label><b id="rAlt">402 km</b></div>
+            <div><label>ZOOM / 画面缩放</label><b id="rZoom">1.00×</b></div>
+          </div>
+          <button class="clear-btn" id="clearBtn" type="button">解除标定</button>
+        </div>
+      </aside>
+
+      <div class="legend" aria-hidden="true">
+        <span><i class="lg-dot cyan"></i>陆地节点</span>
+        <span><i class="lg-dot amber"></i>城市灯火</span>
+        <span class="legend-src">AOR 30.57°N / 114.38°E · GRID 50R · NASA BLUE MARBLE / BLACK MARBLE</span>
+      </div>
+      <div class="footnote" aria-hidden="true">WGS 84 · UTM / MGRS · 276,000 LAND PARTICLES · 19,600 CITY LIGHTS · WEBGL 2</div>
+
+      <div class="dock" role="group" aria-label="视距控制">
+        <span class="dock-lead rot-lead">旋转</span>
+        <button class="zoom-btn rot-btn" id="rotLeft" type="button" aria-label="向左旋转" title="向左旋转 12°（←）">←</button>
+        <button class="zoom-btn rot-btn" id="rotRight" type="button" aria-label="向右旋转" title="向右旋转 12°（→）">→</button>
+        <button class="zoom-btn rot-btn" id="rotUp" type="button" aria-label="向上倾斜" title="向上倾斜 6°（↑）">↑</button>
+        <button class="zoom-btn rot-btn" id="rotDown" type="button" aria-label="向下倾斜" title="向下倾斜 6°（↓）">↓</button>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <span class="dock-lead rot-lead">缩放</span>
+        <button class="zoom-btn" id="zoomOut" type="button" aria-label="拉远" title="拉远（−）">−</button>
+        <div class="zoom-track-wrap">
+          <input id="zoomRange" type="range" min="0.82" max="1.06" step="0.005" value="1" aria-label="缩放比例">
+        </div>
+        <button class="zoom-btn" id="zoomIn" type="button" aria-label="拉近" title="拉近（+）">+</button>
+        <span class="zoom-val" id="zoomVal">1.00×</span>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <span class="dock-lead rot-lead">亮度</span>
+        <button class="zoom-btn" id="brightDown" type="button" aria-label="降低画面亮度" title="降低亮度（[）">−</button>
+        <div class="zoom-track-wrap bright-track">
+          <input id="brightRange" type="range" min="0.65" max="1.35" step="0.01" value="1" aria-label="画面亮度（渲染曝光）">
+        </div>
+        <button class="zoom-btn" id="brightUp" type="button" aria-label="提高画面亮度" title="提高亮度（]）">+</button>
+        <span class="zoom-val bright-val" id="brightVal">100%</span>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <span class="dock-lead rot-lead">音乐</span>
+        <button class="zoom-btn bgm-nav" id="bgmPrev" type="button" aria-label="上一首背景音乐" title="上一首背景音乐">‹</button>
+        <button class="zoom-btn bgm-nav" id="bgmNext" type="button" aria-label="下一首背景音乐" title="下一首背景音乐">›</button>
+        <span class="bgm-now" id="bgmNow">1/3 · Hype Boy</span>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <button class="reset-btn" id="resetBtn" type="button" title="回到初始视轴（双击地球 / Esc / 0）">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 5.2A4 4 0 1 1 3 8.7M2 2.4V5.4H5" stroke="currentColor" stroke-width="1.1" stroke-linecap="square"/></svg>
+          重置于东湖
+        </button>
+      </div>
+
+      <!-- ------------------------------------------------------- voice captions -->
+      <div class="captions" id="captions" role="status" aria-live="polite" aria-hidden="true">
+        <div class="cap-head">
+          <span id="capMeta">开屏简报 · 01 / 05</span>
+          <span class="cap-tools">
+            <span class="cap-tag" id="capTag">英文女声 · 中文字幕</span>
+            <button class="cap-skip" id="briefSkip" type="button" title="跳过开屏简报（随时可点右上角“重播简报”）" aria-label="跳过开屏简报">跳过简报 <span aria-hidden="true">›</span></button>
+          </span>
+        </div>
+        <div class="cap-en" id="capEn"></div>
+        <div class="cap-zh" id="capZh"></div>
+        <div class="cap-bar"><i id="capBar"></i></div>
+      </div>
+    </div>
+
+    <div class="scanlines" aria-hidden="true"></div>
+    <div class="audio-toast" id="audioToast" role="status" aria-live="polite" aria-hidden="true"></div>
+
+    <!-- ---------------------------------------------------------- loader -->
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <div class="loader-inner">
+        <div class="loader-mark" aria-hidden="true"><span></span></div>
+        <div class="loader-eyebrow">ENTERING EARTH ONLINE</div>
+        <div class="loader-title">正在接入地球 ONLINE</div>
+        <div class="loader-sub">WORLD SERVER TERMINAL · THREE.JS · WEBGL 2</div>
+        <div class="loader-bar"><i id="loaderBar"></i></div>
+        <div class="loader-meta"><span id="loaderMsg">初始化世界服务器…</span><span id="loaderPct">0%</span></div>
+      </div>
+    </div>
+
+    <!-- ---------------------------------------------------------- fallback -->
+    <div class="fatal" id="fatal" hidden>
+      <div class="fatal-inner">
+        <div class="loader-mark" aria-hidden="true"><span></span></div>
+        <div class="loader-title">地球 ONLINE 未能接入</div>
+        <p id="fatalMsg">当前浏览器可能未启用 WebGL 2，或图形驱动暂不可用。<br>请尝试使用最新版 Chrome / Edge，并确认硬件加速已开启。</p>
+        <button class="clear-btn" id="retryBtn" type="button">重新接入</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ---------------------------------------------------------- mobile edition -->
+  <div id="mobileApp" aria-label="地球 ONLINE 移动版">
+    <header id="mHeader">
+      <div class="m-brand-row">
+        <div class="m-brand"><i class="m-diamond" aria-hidden="true"></i><span class="m-brand-name">地球<em>ONLINE</em></span></div>
+        <div class="m-actions">
+          <button class="m-chip" id="mThemeBtn" type="button" aria-pressed="false" aria-label="切换全息与写实主题" title="切换到写实模式">
+            <i class="sw sw-tech" id="mThemeSw" aria-hidden="true"></i><span id="mThemeLabel">全息</span>
+          </button>
+          <button class="m-chip" id="mVoiceBtn" type="button" aria-pressed="false" title="播放 / 暂停开屏简报">
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="mVoiceLabel">简报</span>
+          </button>
+          <button class="m-chip" id="mSoundBtn" type="button" aria-pressed="false" title="开启 / 关闭背景音">
+            <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="mSoundLabel">背景音 关</span>
+          </button>
+        </div>
+      </div>
+      <div class="m-search-row">
+        <div class="m-search-wrap" id="mSearchWrap">
+          <svg class="m-search-ico" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" stroke="currentColor" stroke-width="1.3"/><path d="M10.3 10.3L14 14" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <input class="m-search-input" id="mSearchInput" type="search" placeholder="搜索城市 / 拼音 / 省区 / 地标 / 经纬度" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-label="搜索地点并定位" aria-expanded="false" aria-autocomplete="list" aria-controls="mSearchResults" aria-haspopup="listbox">
+          <button class="m-search-clear" id="mSearchClear" type="button" aria-label="清空搜索" title="清空搜索" hidden>×</button>
+          <div class="m-results" id="mSearchResults" role="listbox" aria-label="搜索结果" hidden></div>
+        </div>
+      </div>
+    </header>
+
+    <div id="mBrief" role="status" aria-live="polite" aria-hidden="true">
+      <div class="m-brief-head">
+        <span id="mBriefMeta">开屏简报 · 01 / 05</span>
+        <span class="m-brief-tools">
+          <button type="button" class="m-lang-btn" data-mlang="zh" aria-label="切换中文简报" title="中文女声简报">中</button>
+          <button type="button" class="m-lang-btn on" data-mlang="en" aria-label="切换英文简报" title="英文女声简报">EN</button>
+          <button type="button" class="m-brief-skip" id="mBriefSkip">跳过简报 ›</button>
+        </span>
+      </div>
+      <div class="m-brief-body">
+        <div id="mBriefEn"></div>
+        <div id="mBriefZh"></div>
+      </div>
+      <div class="m-brief-bar"><i id="mBriefBar"></i></div>
+    </div>
+
+    <section id="mPanel" aria-label="坐标读数与地图控制">
+      <div class="m-panel-head"><span>坐标读数 <em>WORLD COORDINATE</em></span><span id="mPanelTag">WGS 84 · 实时解算</span></div>
+      <div id="mEmpty" class="m-empty">
+        <div class="m-axis"><span>视轴中心</span><b id="mAxisLat">30.57°N</b><span class="m-slash">/</span><b id="mAxisLon">114.38°E</b><small id="mAxisPlace">武汉 · 东湖</small></div>
+        <p class="m-hint">单指拖动旋转 · 双指开合缩放 · 轻点地表读取坐标</p>
+      </div>
+      <div id="mPick" class="m-pick" hidden>
+        <div class="m-place"><b id="mPlace">—</b><span id="mPlaceLatin">—</span></div>
+        <div class="m-coords">
+          <div><label>LAT 纬度</label><b id="mLat">—</b></div>
+          <div><label>LON 经度</label><b id="mLon">—</b></div>
+        </div>
+        <div class="m-grid">
+          <div><label>UTM / 通用横轴墨卡托</label><b id="mUtm">—</b></div>
+          <div><label>MGRS / 军用方格坐标</label><b id="mMgrs">—</b></div>
+        </div>
+        <div class="m-meta"><span id="mRegion">—</span><span id="mTime">—</span><button id="mClear" type="button">解除标定</button></div>
+      </div>
+      <div class="m-panel-foot">
+        <div class="m-zoom-ctl">
+          <button class="m-step" id="mZoomOut" type="button" aria-label="缩小地图" title="缩小">−</button>
+          <span id="mZoomVal">1.00×</span>
+          <button class="m-step" id="mZoomIn" type="button" aria-label="放大地图" title="放大">+</button>
+          <button class="m-text-btn" id="mReset" type="button">回到东湖</button>
+        </div>
+        <div class="m-bgm-ctl">
+          <button class="m-step m-bgm" id="mBgmPrev" type="button" aria-label="上一首背景音乐" title="上一首背景音乐">‹</button>
+          <span id="mBgmNow">1/3 · Hype Boy</span>
+          <button class="m-step m-bgm" id="mBgmNext" type="button" aria-label="下一首背景音乐" title="下一首背景音乐">›</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="mToast" role="status" aria-live="polite"></div>
+    <div id="mBoot" role="status" aria-live="polite">
+      <div class="m-boot-mark" aria-hidden="true"></div>
+      <div class="m-boot-title">正在接入地球 ONLINE</div>
+      <div class="m-boot-sub" id="mBootSub">初始化世界服务器…</div>
+    </div>
+  </div>
+</div>
+<noscript><div class="noscript">请启用 JavaScript 以进入地球 ONLINE。</div></noscript>
+  <script type="module" src="./app.js?v=37"></script>
+  <script type="module" src="./mobile.js?v=3"></script>
+</body>
+</html>
