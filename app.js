@@ -822,6 +822,7 @@ function showPick(lat, lon, now = new Date(), override = null) {
     if (override.region) p.region = override.region;
   }
   state.picked = { lat, lon };
+  lastPickArgs = { lat, lon, override };
   if (marker) {
     const dir = latLonToLocalDir(lat, lon, new THREE.Vector3()).normalize();
     marker.position.copy(dir).multiplyScalar(1.018);
@@ -864,6 +865,7 @@ function showPick(lat, lon, now = new Date(), override = null) {
 function clearPick(silent = false) {
   const had = !!state.picked;
   state.picked = null;
+  lastPickArgs = null;
   if (marker) marker.visible = false;
   if (pickFx) { pickFx.active = false; pickFx.group.visible = false; if (pickFx.beamRoot) pickFx.beamRoot.visible = false; }
   dom.readData.hidden = true;
@@ -871,6 +873,21 @@ function clearPick(silent = false) {
   dom.readout.classList.remove('has-pick');
   dom.readout.classList.remove('pick-flash');
   if (had && !silent) sfx.clear();
+}
+let lastPickArgs = null;
+function refreshPickGeoLabels() {
+  if (!state.picked || !lastPickArgs) return;
+  const { lat, lon, override } = lastPickArgs;
+  const p = resolvePlace(lat, lon, new Date());
+  if (override) {
+    if (override.zh) p.placeZh = override.zh;
+    if (override.en) p.placeEn = override.en;
+    if (override.region) p.region = override.region;
+  }
+  dom.rPlace.textContent = p.placeZh;
+  dom.rPlaceLatin.textContent = p.placeEn;
+  dom.rRegion.textContent = p.region;
+  dom.rTime.textContent = `${p.offsetLabel} · ${p.localTime}`;
 }
 
 /* ------------------------------------------------------------------ background music */
@@ -893,6 +910,8 @@ class Ambience {
     this.audio = new Audio();
     this.audio.preload = 'auto';
     this.audio.loop = false;
+    // Assets can be served from jsDelivr on the hosted page; Web Audio needs CORS.
+    this.audio.crossOrigin = 'anonymous';
     this.audio.src = this.tracks[0].src;
     this.audio.addEventListener('ended', () => { this.playNext(); });
   }
@@ -2988,7 +3007,21 @@ async function boot() {
     loader.setMeshoptDecoder(MeshoptDecoder);
     const texLoader = new THREE.TextureLoader();
     const texBase = './assets/tex/';
-    const [gltf, maskRes, geoRes, dayTex, nightTex, waterTex, topoTex, aliasRes] = await Promise.all([
+    // Country polygons are only needed for reverse lookup/search additions:
+    // fetch them alongside the critical assets but do not hold the globe behind them.
+    const geoTask = fetch('./assets/geo/countries.geojson')
+      .then((res) => {
+        if (!res.ok) throw new Error('country geometry unavailable');
+        return res.json();
+      })
+      .then((payload) => {
+        decodeCountryGeo(payload);
+        buildSearchIndex();
+        refreshPickGeoLabels();
+        if (searchOpen) refreshSearch(dom.searchInput.value, true);
+      })
+      .catch((err) => console.warn('[geo] country data unavailable', err));
+    const [gltf, maskRes, dayTex, nightTex, waterTex, topoTex, aliasRes] = await Promise.all([
       (async () => {
         const glb = await loadOnlineGlb('./assets/signal_scene.glb?v=3', (loaded, total) => {
           setLoader(10 + Math.min(50, (loaded / (total || 3448276)) * 50), '载入世界地图 · 地球纹理与轨道构件…');
@@ -2996,7 +3029,6 @@ async function boot() {
         return loader.parseAsync(glb, './assets/');
       })(),
       fetch('./assets/land_mask.json'),
-      fetch('./assets/geo/countries.geojson'),
       texLoader.loadAsync(`${texBase}earth-blue-marble.jpg?v=2`),
       texLoader.loadAsync(`${texBase}earth-night.jpg?v=2`),
       texLoader.loadAsync(`${texBase}earth-water.png?v=2`),
@@ -3004,9 +3036,7 @@ async function boot() {
       fetch('./assets/city_aliases.json').catch(() => null),
     ]);
     if (!maskRes.ok) throw new Error('land mask unavailable');
-    if (!geoRes.ok) throw new Error('country geometry unavailable');
     decodeLandMask(await maskRes.json());
-    decodeCountryGeo(await geoRes.json());
     texRefs = { day: dayTex, night: nightTex, water: waterTex, topo: topoTex };
     if (aliasRes && aliasRes.ok) {
       try { CITY_ALIASES_EXTRA = await aliasRes.json(); } catch (err) { CITY_ALIASES_EXTRA = {}; }
@@ -3032,6 +3062,7 @@ async function boot() {
       state,
       resolve: (lat, lon) => resolvePlace(lat, lon),
       geo: (lat, lon) => geoFromPoint(lat, lon, isLandAt(lat, lon)),
+      geoLoaded: () => !!GEO_FEATURES,
       countryAt: (lat, lon) => { const f = countryAt(lat, lon); return f ? { zh: f.zh, en: f.en } : null; },
       project: (lat, lon) => {
         const v = latLonToLocalDir(lat, lon).multiplyScalar(1.0).applyQuaternion(earthGroup.quaternion).multiplyScalar(BASE_R * state.zoom);
