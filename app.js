@@ -2971,20 +2971,47 @@ async function loadOnlineGlb(url, onProgress) {
   }
   const out = new Array(jobs.length);
   let next = 0;
+  const controller = new AbortController();
+  let wholeBuffer = null;
   const worker = async () => {
     for (;;) {
+      if (wholeBuffer !== null) return;
       const k = next++;
       if (k >= jobs.length) return;
       const [a, b] = jobs[k];
-      const res = await fetch(url, { headers: { Range: `bytes=${a}-${b}` } });
+      let res;
+      try {
+        res = await fetch(url, { headers: { Range: `bytes=${a}-${b}` }, signal: controller.signal });
+      } catch (err) {
+        if (wholeBuffer !== null) return;
+        throw err;
+      }
+      if (res.status === 200) {
+        // A CDN may ignore Range for one request (or after a cache miss) and
+        // answer with the complete compressed file. Use that full body instead
+        // of failing the remaining workers.
+        const full = await res.arrayBuffer();
+        if (wholeBuffer === null) {
+          wholeBuffer = full;
+          onProgress(full.byteLength, full.byteLength);
+          controller.abort();
+        }
+        return;
+      }
       if (res.status !== 206) throw new Error(`GLB chunk failed: ${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
+      if (wholeBuffer !== null) return;
       out[k] = buf;
       received += buf.byteLength;
       onProgress(received, total);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, worker));
+  try {
+    await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, worker));
+  } catch (err) {
+    if (wholeBuffer === null) throw err;
+  }
+  if (wholeBuffer !== null) return wholeBuffer;
   if (received !== total) throw new Error('GLB download was incomplete');
   const merged = new Uint8Array(total);
   let off = 0;

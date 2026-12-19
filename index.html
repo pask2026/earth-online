@@ -6,19 +6,9 @@
   <meta name="theme-color" content="#050a0d">
   <meta name="description" content="地球 ONLINE — 一张可交互的三维世界地图：全息模式以 27.5 万枚陆地层级粒子与近 2 万点城市灯火构成青蓝全息地球，地形随高程起伏；写实模式是真实卫星影像战术地球。支持中文、拼音与省区搜索定位，拖动、缩放、点选任意地点，实时读取经纬度、UTM 与 MGRS 坐标，伴随英文女声双语简报，并可一键切换中文女声。">
   <title>地球 ONLINE · 世界地图终端</title>
-  <script>
-  /* The Pages entry page stays on GitHub, while heavy assets use jsDelivr's
-     edge network (much faster from mainland mobile networks). Local copies
-     keep using their own ./ paths; add ?origin to force GitHub's origin. */
-  (function () {
-    var params = new URLSearchParams(location.search);
-    var useCdn = params.has('cdn') || (location.hostname === 'pask2026.github.io' && !params.has('origin'));
-    if (!useCdn) return;
-    var base = document.createElement('base');
-    base.href = 'https://gcore.jsdelivr.net/gh/pask2026/earth-online@v38/';
-    document.head.appendChild(base);
-  })();
-  </script>
+  <!-- Deployed copy: static base so the browser's preload scanner, stylesheets,
+       module graph, textures and audio all resolve through jsDelivr's edge. -->
+  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v39/">
   <link rel="preload" href="./assets/fonts/rajdhani-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/kata-han-black.woff2" as="font" type="font/woff2" crossorigin>
@@ -323,7 +313,7 @@ ONLINE</h1>
   </div>
 </div>
 <noscript><div class="noscript">请启用 JavaScript 以进入地球 ONLINE。</div></noscript>
-  <script type="module" src="./app.js?v=38"></script>
+  <script type="module" src="./app.js?v=39"></script>
   <script type="module" src="./mobile.js?v=3"></script>
 </body>
 </html>
