@@ -1873,7 +1873,9 @@ const OCEAN_POINTS = [
   ['北太平洋', 30, -160], ['南太平洋', -32, -140], ['北大西洋', 35, -45], ['南大西洋', -25, -15],
   ['印度洋', -15, 75], ['北冰洋', 75, 0], ['南大洋', -62, 90],
 ];
-const POPULAR_SEARCH_KEYS = ['city:乌鲁木齐', 'district:乌鲁木齐 · 天山区', 'city:北京', 'city:上海', 'city:东京', 'country:France', 'sea:南海', 'city:纽约', 'city:悉尼', 'landmark:埃菲尔铁塔'];
+const POPULAR_SEARCH_KEYS = ['city:北京', 'city:上海', 'city:东京', 'country:France', 'sea:南海', 'city:纽约', 'city:悉尼', 'landmark:埃菲尔铁塔'];
+// These two stay searchable, but are kept out of the quick-pick / recent list.
+const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', 'district:乌鲁木齐 · 天山区']);
 const SEARCH_RECENT_KEY = 'earth-online-search-recent-v1';
 let CITY_ALIASES_EXTRA = {};
 let SEARCH_ITEMS = [];
@@ -2042,7 +2044,14 @@ function buildSearchIndex() {
   // 6) recently searched keys
   try {
     const raw = JSON.parse(localStorage.getItem(SEARCH_RECENT_KEY) || '[]');
-    if (Array.isArray(raw)) searchRecent = raw.filter((k) => typeof k === 'string' && SEARCH_BY_KEY.has(k)).slice(0, 6);
+    if (Array.isArray(raw)) {
+      const valid = raw.filter((k) => typeof k === 'string' && SEARCH_BY_KEY.has(k));
+      const cleaned = valid.filter((k) => !HIDDEN_SEARCH_KEYS.has(k)).slice(0, 6);
+      searchRecent = cleaned;
+      if (cleaned.length !== valid.length) {
+        try { localStorage.setItem(SEARCH_RECENT_KEY, JSON.stringify(cleaned)); } catch (err) { /* ignore */ }
+      }
+    }
   } catch (err) { searchRecent = []; }
 }
 function scoreSearchItem(it, q) {
@@ -2177,6 +2186,7 @@ function closeSearchResults() {
   dom.searchInput.removeAttribute('aria-activedescendant');
 }
 function rememberSearch(item) {
+  if (HIDDEN_SEARCH_KEYS.has(item.key)) return;
   searchRecent = [item.key, ...searchRecent.filter((k) => k !== item.key)].slice(0, 5);
   try { localStorage.setItem(SEARCH_RECENT_KEY, JSON.stringify(searchRecent)); } catch (err) { /* ignore */ }
 }
