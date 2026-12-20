@@ -6,16 +6,17 @@
   <meta name="theme-color" content="#050a0d">
   <meta name="description" content="地球 ONLINE — 一张可交互的三维世界地图：全息模式以 27.5 万枚陆地层级粒子与近 2 万点城市灯火构成青蓝全息地球，地形随高程起伏；写实模式是真实卫星影像战术地球。支持中文、拼音与省区搜索定位，拖动、缩放、点选任意地点，实时读取经纬度、UTM 与 MGRS 坐标，伴随英文女声双语简报，并可一键切换中文女声。">
   <title>地球 ONLINE · 世界地图终端</title>
-  <!-- Deployed copy: static base so the browser's preload scanner, stylesheets,
-       module graph, textures and audio all resolve through jsDelivr's edge. -->
-  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v41/">
+  <!-- Deployed copy: static base so the preload scanner, stylesheets,
+       module graph, textures and audio all resolve through jsDelivr edge. -->
+  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v42/">
   <link rel="preload" href="./assets/fonts/rajdhani-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/kata-han-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <link id="milCss" rel="stylesheet" href="./military.css" disabled>
-  <link rel="stylesheet" href="./shared.css">
+  <link rel="stylesheet" href="./shared.css?v=2">
   <link rel="stylesheet" href="./mobile.css?v=3">
+  <link rel="stylesheet" href="./capture.css?v=2">
   <script type="importmap">
   {
     "imports": {
@@ -79,6 +80,9 @@
             <button class="theme-opt on" type="button" data-theme="tech" aria-pressed="true" title="全息模式：青蓝粒子全息地球（T）"><i class="sw sw-tech" aria-hidden="true"></i>全息</button>
             <button class="theme-opt" type="button" data-theme="military" aria-pressed="false" title="写实模式：真实地球与战术地图（T）"><i class="sw sw-mil" aria-hidden="true"></i>写实</button>
           </div>
+          <button class="ghost-btn capture-btn" id="captureBtn" type="button" aria-pressed="false" title="启动信号捕获 HUD（L）">
+            <span class="sg-mark" aria-hidden="true"></span><span>信号捕获</span>
+          </button>
           <button class="ghost-btn" id="soundBtn" type="button" aria-pressed="false" title="开启 / 关闭地球 Online 背景音">
             <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="soundLabel">背景音 关</span>
           </button>
@@ -272,7 +276,7 @@ ONLINE</h1>
     </div>
 
     <section id="mPanel" aria-label="坐标读数与地图控制">
-      <div class="m-panel-head"><span>坐标读数 <em>WORLD COORDINATE</em></span><span id="mPanelTag">WGS 84 · 实时解算</span></div>
+      <div class="m-panel-head"><span>坐标读数 <em>WORLD COORDINATE</em></span><span class="m-head-tools"><span id="mPanelTag">WGS 84 · 实时解算</span><button class="m-capture-btn" id="mCaptureBtn" type="button" aria-label="启动信号捕获 HUD" title="启动信号捕获 HUD">信号捕获</button></span></div>
       <div id="mEmpty" class="m-empty">
         <div class="m-axis"><span>视轴中心</span><b id="mAxisLat">30.57°N</b><span class="m-slash">/</span><b id="mAxisLon">114.38°E</b><small id="mAxisPlace">武汉 · 东湖</small></div>
         <p class="m-hint">单指拖动旋转 · 双指开合缩放 · 轻点地表读取坐标</p>
@@ -311,9 +315,10 @@ ONLINE</h1>
       <div class="m-boot-sub" id="mBootSub">初始化世界服务器…</div>
     </div>
   </div>
+  <div id="capture" hidden aria-hidden="true"></div>
 </div>
 <noscript><div class="noscript">请启用 JavaScript 以进入地球 ONLINE。</div></noscript>
-  <script type="module" src="./app.js?v=41"></script>
+  <script type="module" src="./app.js?v=42"></script>
   <script type="module" src="./mobile.js?v=3"></script>
 </body>
 </html>

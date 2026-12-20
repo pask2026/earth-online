@@ -1120,6 +1120,40 @@ class CueSfx {
     this._tone(ctx, 'sine', 740, 880, t, 0.16, 0.042, false);
     this._tone(ctx, 'triangle', 1108.73, 1318.51, t + 0.075, 0.26, 0.034, true);
   }
+  captureCue(kind) {
+    const ctx = this._ensure();
+    this.lastCue = 'capture:' + kind;
+    this.lastAt = performance.now();
+    this.count += 1;
+    if (!ctx || this.master.muted) return;
+    const t = ctx.currentTime + 0.012;
+    if (kind === 'boot') {
+      this._tick(ctx, t, 3000, 0.09);
+      [523.25, 783.99, 1046.5].forEach((f, i) => this._tone(ctx, 'sine', f, f, t + i * 0.09, 0.22, 0.04, false));
+      this._tone(ctx, 'sawtooth', 110, 220, t, 0.55, 0.018, false);
+    } else if (kind === 'scan') {
+      for (let i = 0; i < 4; i++) this._tone(ctx, 'triangle', 1318.5, 1318.5, t + i * 0.085, 0.08, 0.032, false);
+    } else if (kind === 'tick') {
+      this._tick(ctx, t, 2600, 0.07);
+      this._tone(ctx, 'sine', 1318.5, 1318.5, t, 0.1, 0.022, false);
+    } else if (kind === 'detect') {
+      this._tick(ctx, t, 2200, 0.14);
+      this._tone(ctx, 'triangle', 880, 880, t, 0.12, 0.04, false);
+      this._tone(ctx, 'triangle', 1108.7, 1108.7, t + 0.11, 0.16, 0.04, true);
+      this._tone(ctx, 'sine', 1760, 1760, t + 0.2, 0.3, 0.03, true);
+    } else if (kind === 'lock') {
+      this._tick(ctx, t, 1800, 0.22);
+      this._tone(ctx, 'sine', 220, 110, t, 0.65, 0.10, false);
+      this._tone(ctx, 'triangle', 174.6, 174.6, t + 0.02, 0.9, 0.045, true);
+      this._tone(ctx, 'sine', 1567.98, 1567.98, t + 0.04, 0.5, 0.055, true);
+      this._tone(ctx, 'sine', 2093, 2093, t + 0.1, 0.6, 0.036, true);
+      this._tone(ctx, 'triangle', 1046.5, 1046.5, t + 0.3, 0.5, 0.035, true);
+    } else if (kind === 'handoff') {
+      this._tone(ctx, 'sine', 659.25, 659.25, t, 0.3, 0.045, true);
+      this._tone(ctx, 'sine', 987.77, 987.77, t + 0.14, 0.4, 0.04, true);
+      this._tone(ctx, 'sine', 1318.51, 1318.51, t + 0.28, 0.55, 0.036, true);
+    }
+  }
 }
 const sfx = new CueSfx();
 
@@ -1280,7 +1314,7 @@ class Briefing {
     }
   }
   ensureAutoStart() {
-    if (this.failed || this.autoStarted || this.started) return;
+    if (this.failed || this.autoStarted || this.started || document.body.classList.contains('capture-on')) return;
     this.autoStarted = true;
     this.start(0);
   }
@@ -2265,8 +2299,511 @@ function bindSearch() {
   });
 }
 
+/* ------------------------------------------------------------------ signal capture HUD
+   The reference sequence (boot → scan → 目标锁定 → handoff) turned into a live
+   website feature: the real 3D globe stays underneath, while the target is the
+   current picked coordinate (or the current view axis when nothing is picked). */
+const CAP_LOCK_AT = 5.65;
+const CAP_HANDOFF_AT = 8.4;
+class SignalCapture {
+  constructor() {
+    this.root = $('capture');
+    this.active = false;
+    this.phase = '';
+    this.locked = false;
+    this.startedAt = 0;
+    this.preTheme = null;
+    this.v = null;
+    this.lastWave = -1;
+    this.lastBin = -1;
+    this.lastPing = -1;
+    this.rangeText = '';
+    this.origin = { lat: INIT_LAT, lon: INIT_LON };
+    this.target = { lat: INIT_LAT, lon: INIT_LON, ground: 0, bearing: 0, finalRange: 402, startRange: 3775.4, code: '0201.7' };
+    if (this.root) this._build();
+  }
+  _build() {
+    const specBars = Array.from({ length: 42 }, () => '<i></i>').join('');
+    this.root.innerHTML = `
+      <div class="sg-bg" aria-hidden="true"></div>
+      <div class="sg-vignette" aria-hidden="true"></div>
+      <div class="sg-frame" aria-hidden="true"></div>
+      <svg class="sg-svg" id="sgSvg" aria-hidden="true"></svg>
+      <div class="sg-sweep" aria-hidden="true"></div>
+      <div class="sg-wedge" aria-hidden="true"></div>
+      <div class="sg-flash" id="sgFlash" aria-hidden="true"></div>
+      <header class="sg-top">
+        <div class="sg-brand">
+          <span class="sg-emblem" aria-hidden="true"></span>
+          <div><b>EARTH ONLINE / SIG-01</b><small>SIGNAL CAPTURE · 深空信号捕获终端</small></div>
+        </div>
+        <div class="sg-top-mid"><b id="sgModeEn">BOOT SEQUENCE</b><em id="sgModeZh">系统自检</em></div>
+        <div class="sg-top-right">
+          <span class="sg-utc"><i class="sg-rec"></i><span>UTC <span id="sgClock">--:--:--</span></span></span>
+          <span class="sg-elapsed" id="sgElapsed">T+00.0</span>
+          <button class="sg-btn" id="sgExit" type="button">退出 ESC</button>
+        </div>
+      </header>
+
+      <aside class="sg-left">
+        <div class="sg-headline"><span>SIGNAL ACQUISITION</span><em>信号捕获</em></div>
+        <div class="sg-range-label"><span>SLANT RANGE</span><em>斜距</em><i></i><span id="sgLockCode">TGT // 0201.7</span></div>
+        <div class="sg-range-row"><span id="sgRange">3775.4</span><span class="sg-unit">KM</span></div>
+        <div class="sg-subrow"><span>GROUND <b id="sgGround">0.0 km</b></span><span>AZ <b id="sgSubAz">0.0°</b></span><span>FOV <b>12.60°</b></span></div>
+        <div class="sg-block">
+          <div class="sg-block-title"><span>NAV TELEMETRY</span><span>导航遥测</span></div>
+          <div class="sg-row"><span>AZIMUTH</span><span class="sg-meter"><i id="sgAzBar"></i></span><b id="sgAz">--</b></div>
+          <div class="sg-row"><span>ELEVATION</span><span class="sg-meter"><i id="sgElvBar"></i></span><b id="sgElv">--</b></div>
+          <div class="sg-row"><span>SNR / CH-01</span><span class="sg-meter"><i id="sgSnrBar"></i></span><b id="sgSnr">--</b></div>
+          <div class="sg-row"><span>MAG / X-BAND</span><span class="sg-meter"><i id="sgMagBar"></i></span><b id="sgMag">--</b></div>
+        </div>
+        <div class="sg-logbox" id="sgLogbox">
+          <div class="sg-log"><span>OPTIC CORE · 4.2.1</span><b>[ OK ]</b></div>
+          <div class="sg-log"><span>LIDAR / SAR SWEEP</span><b>[ OK ]</b></div>
+          <div class="sg-log"><span>GNSS LOCK · WGS 84</span><b>[ OK ]</b></div>
+          <div class="sg-log"><span>UPLINK · S-BAND 9.6G</span><b>[ LINK ]</b></div>
+          <div class="sg-log"><span>BEAMFORM / CH-01</span><b>[ ARMED ]</b></div>
+          <div class="sg-log hot"><span>SEARCH MODE ENGAGED</span><b id="sgLogMode">STANDBY</b></div>
+        </div>
+      </aside>
+
+      <aside class="sg-right">
+        <div class="sg-headline"><span>SIGNAL ANALYSIS</span><em>信号分析</em></div>
+        <div class="sg-wave-box">
+          <svg id="sgWaveSvg" viewBox="0 0 300 66" preserveAspectRatio="none" aria-hidden="true">
+            <path class="sg-wave-grid" d="M0 16H300 M0 33H300 M0 50H300"/>
+            <path id="sgWave" d="M0 33H300"/>
+          </svg>
+        </div>
+        <div class="sg-status"><div class="sg-stat" id="sgStat">SYSTEM BOOT</div><div class="sg-stat-zh" id="sgStatZh">初始化地球终端…</div></div>
+        <div class="sg-cands">
+          <div class="sg-cand-head"><span>CANDIDATES / 候选信号</span><span>LOCK</span></div>
+          <div class="sg-cand hot" id="sgCand1"><span>CH-01</span><span>X-BAND</span><b>8.412 GHz</b><i id="sgCandState">STANDBY</i></div>
+          <div class="sg-cand"><span>CH-02</span><span>S-BAND</span><b>2.213 GHz</b><i>NO MATCH</i></div>
+          <div class="sg-cand"><span>CH-03</span><span>L-BAND</span><b>1.420 GHz</b><i>NO MATCH</i></div>
+        </div>
+        <div class="sg-headline"><span>SPECTRUM</span><em>射频谱</em></div>
+        <div class="sg-spec" id="sgSpec" aria-hidden="true">${specBars}</div>
+        <div class="sg-data"><span>DATA LINK <b>S-BAND 9.6G</b></span><b id="sgSnrTag">SNR --</b></div>
+        <div class="sg-bin" id="sgBin">00000000 00000000 00000000 00000000</div>
+      </aside>
+
+      <div class="sg-lockbox" id="sgLockBox" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><b id="sgBoxLabel">TGT // --</b></div>
+      <div class="sg-lock" id="sgLock" aria-hidden="true">
+        <div class="sg-lock-kicker">TARGET ACQUIRED // <span id="sgLockId">0201.7</span></div>
+        <div class="sg-lock-main"><span class="sg-lock-zh">目标锁定</span><b>LOCKED</b></div>
+        <div class="sg-lock-sub"><span id="sgLockName">—</span><i>·</i><span id="sgLockCoord">—</span></div>
+      </div>
+
+      <footer class="sg-foot">
+        <div class="sg-progress">
+          <div class="sg-steps"><span data-step="0">01 BOOT</span><span data-step="1">02 SCAN</span><span data-step="2">03 LOCK</span><span data-step="3">04 HANDOFF</span></div>
+          <div class="sg-track"><i id="sgFill"></i></div>
+          <div class="sg-metarow"><span id="sgPhaseZh">系统自检</span><b id="sgPct">000%</b></div>
+        </div>
+        <div class="sg-link">SYS 地球 ONLINE · 实景全息地球 / <b>真实坐标解算</b></div>
+        <div class="sg-actions"><button class="sg-btn" id="sgReplay" type="button">↻ 重新捕获</button></div>
+      </footer>
+
+      <section class="sg-mobile" aria-hidden="true">
+        <div class="sg-m-head"><span>SIGNAL CAPTURE · <b id="sgMCode">0201.7</b></span><em id="sgMMode">系统自检</em></div>
+        <div class="sg-m-main">
+          <div class="sg-m-range"><span id="sgMRange">3775.4</span><span class="sg-m-unit">KM</span></div>
+          <div class="sg-m-state"><span id="sgMState">系统自检</span><small id="sgMStateEn">BOOT SEQUENCE</small></div>
+        </div>
+        <div class="sg-m-target" id="sgMTarget">TGT · —</div>
+        <div class="sg-m-track"><i id="sgMFill"></i></div>
+        <div class="sg-m-foot">
+          <span class="sg-m-meta" id="sgMMeta">T+00.0 · 000%</span>
+          <div class="sg-m-actions"><button class="sg-btn primary" id="sgMReplay" type="button">↻ 重新捕获</button><button class="sg-btn" id="sgMExit" type="button">退出</button></div>
+        </div>
+      </section>
+    `;
+    const q = (id) => this.root.querySelector(`#${id}`);
+    this.el = {
+      svg: q('sgSvg'), sweep: this.root.querySelector('.sg-sweep'), wedge: this.root.querySelector('.sg-wedge'),
+      flash: q('sgFlash'), modeEn: q('sgModeEn'), modeZh: q('sgModeZh'), clock: q('sgClock'), elapsed: q('sgElapsed'),
+      exit: q('sgExit'), range: q('sgRange'), ground: q('sgGround'), subAz: q('sgSubAz'), lockCode: q('sgLockCode'),
+      az: q('sgAz'), elv: q('sgElv'), snr: q('sgSnr'), mag: q('sgMag'),
+      azBar: q('sgAzBar'), elvBar: q('sgElvBar'), snrBar: q('sgSnrBar'), magBar: q('sgMagBar'),
+      logMode: q('sgLogMode'), logs: [...this.root.querySelectorAll('.sg-log')],
+      wave: q('sgWave'), stat: q('sgStat'), statZh: q('sgStatZh'), cand1: q('sgCand1'), candState: q('sgCandState'),
+      bars: [...this.root.querySelectorAll('#sgSpec i')], snrTag: q('sgSnrTag'), bin: q('sgBin'),
+      lockBox: q('sgLockBox'), boxLabel: q('sgBoxLabel'), lockId: q('sgLockId'), lockName: q('sgLockName'), lockCoord: q('sgLockCoord'),
+      steps: [...this.root.querySelectorAll('.sg-steps span')], fill: q('sgFill'), phaseZh: q('sgPhaseZh'), pct: q('sgPct'),
+      replay: q('sgReplay'), mCode: q('sgMCode'), mMode: q('sgMMode'), mRange: q('sgMRange'), mState: q('sgMState'),
+      mStateEn: q('sgMStateEn'), mTarget: q('sgMTarget'), mFill: q('sgMFill'), mMeta: q('sgMMeta'), mReplay: q('sgMReplay'), mExit: q('sgMExit'),
+    };
+    const bind = (id, fn) => {
+      const b = q(id);
+      if (b) b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+    };
+    bind('sgExit', () => this.exit());
+    bind('sgMExit', () => this.exit());
+    bind('sgReplay', () => this.replay());
+    bind('sgMReplay', () => this.replay());
+  }
+  toggle() { if (this.active) this.exit(); else this.start(); }
+  start() {
+    if (!initialized || !earthGroup || !this.root) return false;
+    if (this.active) return true;
+    if (briefing.hideTimer) { clearTimeout(briefing.hideTimer); briefing.hideTimer = null; }
+    if (briefing.started && !briefing.finished) briefing.skip();
+    briefing._hideCaptions();
+    briefing.autoStarted = true;
+    if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
+    if (typeof closeSearchResults === 'function') closeSearchResults();
+    this.preTheme = state.theme;
+    if (state.theme === 'military') applyTheme('tech', false);
+    if (!state.picked) {
+      const inv = new THREE.Quaternion().copy(earthGroup.quaternion).invert();
+      const g = localDirToLatLon(new THREE.Vector3(0, 0, 1).applyQuaternion(inv));
+      showPick(g.lat, g.lon);
+    } else if (typeof startViewTween === 'function') {
+      startViewTween(state.picked.lat, state.picked.lon, 0.85);
+    }
+    setZoom(1);
+    this.active = true;
+    this.root.hidden = false;
+    this.root.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('capture-on');
+    const btn = $('captureBtn');
+    if (btn) { btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true'); }
+    this._applyTarget();
+    this.layout();
+    this._restart();
+    return true;
+  }
+  exit() {
+    if (!this.active) return;
+    this.active = false;
+    this.root.hidden = true;
+    this.root.setAttribute('aria-hidden', 'true');
+    this.root.classList.remove('locked', 'handoff');
+    document.body.classList.remove('capture-on', 'locked');
+    const btn = $('captureBtn');
+    if (btn) { btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); }
+    const prev = this.preTheme;
+    this.preTheme = null;
+    if (prev && prev !== state.theme) applyTheme(prev, false);
+  }
+  replay() {
+    if (!this.active) { this.start(); return; }
+    this.layout();
+    this._restart();
+  }
+  _restart() {
+    this.phase = '';
+    this.locked = false;
+    this.lastWave = -1;
+    this.lastBin = -1;
+    this.lastPing = -1;
+    this.rangeText = '';
+    this.root.classList.remove('locked', 'handoff');
+    document.body.classList.remove('locked');
+    this.el.logs.forEach((el) => el.classList.remove('on'));
+    this.el.cand1.classList.add('hot');
+    this.el.cand1.classList.remove('flash');
+    this.el.candState.textContent = 'STANDBY';
+    this.el.logMode.textContent = 'STANDBY';
+    this.el.lockBox.classList.remove('show', 'flip');
+    this.el.flash.classList.remove('go');
+    this.el.range.textContent = this.target.startRange.toFixed(1);
+    this.el.mRange.textContent = this.target.startRange.toFixed(1);
+    this.startedAt = performance.now();
+    this._setPhase('boot');
+  }
+  _setPhase(phase) {
+    if (phase === this.phase) return;
+    this.phase = phase;
+    this.locked = phase === 'lock' || phase === 'handoff';
+    this.root.dataset.phase = phase;
+    const COPY = {
+      boot: { en: 'BOOT SEQUENCE', zh: '系统自检', stat: 'SYSTEM BOOT', statZh: '初始化地球终端…', step: 0 },
+      scan: { en: 'SIGNAL SEARCH', zh: '波束扫描', stat: 'SEARCHING…', statZh: '正在搜索未知信号源…', step: 1 },
+      detect: { en: 'SIGNAL DETECTED', zh: '发现信号', stat: 'SIGNAL DETECTED', statZh: '特征比对中 · 锁定轨道…', step: 1 },
+      lock: { en: 'TARGET LOCKED', zh: '目标锁定', stat: 'TARGET LOCKED', statZh: '目标已捕获 · 正在校验…', step: 2 },
+      handoff: { en: 'HANDOFF COMPLETE', zh: '移交完成', stat: 'HANDOFF COMPLETE', statZh: '目标信息已移交 · 链路保持', step: 3 },
+    };
+    const c = COPY[phase] || COPY.boot;
+    this.el.modeEn.textContent = c.en;
+    this.el.modeZh.textContent = c.zh;
+    this.el.stat.textContent = c.stat;
+    this.el.statZh.textContent = c.statZh;
+    this.el.phaseZh.textContent = c.zh;
+    this.el.mMode.textContent = c.zh;
+    this.el.mState.textContent = c.zh;
+    this.el.mStateEn.textContent = c.en;
+    this.el.steps.forEach((el, i) => el.classList.toggle('on', i === c.step));
+    if (phase === 'lock') {
+      this.root.classList.add('locked');
+      document.body.classList.add('locked');
+      this.el.candState.textContent = 'LOCKED';
+      this.el.cand1.classList.remove('flash');
+      this.el.logMode.textContent = 'TARGET LOCKED';
+      this.el.logs[this.el.logs.length - 1].classList.add('on');
+      this._flash();
+      sfx.captureCue('lock');
+    } else if (phase === 'handoff') {
+      this.root.classList.add('handoff');
+      this.el.candState.textContent = 'LOCKED';
+      this.el.logMode.textContent = 'HANDOFF SENT';
+      sfx.captureCue('handoff');
+    } else if (phase === 'detect') {
+      this.el.candState.textContent = 'ACQUIRING';
+      this.el.cand1.classList.add('hot', 'flash');
+      this._flashSoft();
+      sfx.captureCue('detect');
+    } else if (phase === 'scan') {
+      this.el.candState.textContent = 'SCANNING';
+      this.el.cand1.classList.add('hot', 'flash');
+      this.el.logs[this.el.logs.length - 1].classList.add('on');
+      sfx.captureCue('scan');
+    } else {
+      sfx.captureCue('boot');
+    }
+  }
+  _flash() {
+    const f = this.el.flash;
+    if (!f) return;
+    f.classList.remove('go');
+    void f.offsetWidth;
+    f.classList.add('go');
+  }
+  _flashSoft() {
+    if (!sfx || !sfx.master) return;
+    // a tiny early lock tick; the full orange takeover happens at CAP_LOCK_AT
+    sfx.captureCue('tick');
+  }
+  _applyTarget() {
+    if (!state.picked) return;
+    const lat = state.picked.lat;
+    const lon = state.picked.lon;
+    const ground = haversineKm(this.origin.lat, this.origin.lon, lat, lon);
+    const p1 = this.origin.lat * Math.PI / 180;
+    const p2 = lat * Math.PI / 180;
+    const dl = (lon - this.origin.lon) * Math.PI / 180;
+    const bearing = ((Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) * 180 / Math.PI) + 360) % 360;
+    const finalRange = Math.hypot(ground, 402);
+    const startRange = Math.max(3775.4, finalRange * 1.6 + 620);
+    const seed = Math.abs(Math.sin(lat * 12.9898 + lon * 78.233) * 43758.5453) % 1;
+    const code = (100 + seed * 9000).toFixed(1).padStart(6, '0');
+    const place = dom.rPlace.textContent || '未知坐标';
+    const latin = dom.rPlaceLatin.textContent || '';
+    const coord = `${fmtLat(lat)} / ${fmtLon(lon)}`;
+    const elv = 18 + ((seed * 57) % 24);
+    const snr = 15.5 + ((seed * 9) % 9);
+    const mag = 1.6 + ((seed * 7) % 4.5);
+    this.target = { lat, lon, ground, bearing, finalRange, startRange, code, place };
+    this.el.ground.textContent = `${ground.toFixed(1)} km`;
+    this.el.subAz.textContent = `${bearing.toFixed(0)}°`;
+    this.el.az.textContent = `${bearing.toFixed(1)}°`;
+    this.el.elv.textContent = `${elv.toFixed(1)}°`;
+    this.el.snr.textContent = `+${snr.toFixed(1)} dB`;
+    this.el.mag.textContent = `${mag.toFixed(2)}×`;
+    this.el.snrTag.textContent = `SNR +${snr.toFixed(1)} dB`;
+    this.el.azBar.style.width = `${clamp(12 + bearing / 360 * 84, 12, 96)}%`;
+    this.el.elvBar.style.width = `${clamp(elv / 78 * 100, 18, 94)}%`;
+    this.el.snrBar.style.width = `${clamp(snr * 2.8, 22, 94)}%`;
+    this.el.magBar.style.width = `${clamp(mag * 16, 20, 92)}%`;
+    this.el.lockCode.textContent = `TGT // ${code}`;
+    this.el.mCode.textContent = code;
+    this.el.lockId.textContent = code;
+    this.el.lockName.textContent = place;
+    this.el.lockCoord.textContent = coord;
+    this.el.boxLabel.textContent = `TGT // ${place}`;
+    this.el.mTarget.textContent = `TGT · ${place}${latin ? ' / ' + latin : ''} · ${coord} · ${dom.rRegion.textContent || ''}`;
+    this.el.range.textContent = startRange.toFixed(1);
+    this.el.mRange.textContent = startRange.toFixed(1);
+  }
+  layout() {
+    if (!this.root || this.root.hidden) return;
+    const rect = dom.gl.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const sx = rect.width / W;
+    const sy = rect.height / H;
+    const gx = rect.left + 640 * sx;
+    const gy = rect.top + CENTER_Y * sy;
+    const r = BASE_R * state.zoom * sx;
+    this.v = { rect, sx, sy, gx, gy, r, vw: window.innerWidth, vh: window.innerHeight };
+    this.root.style.setProperty('--sgx', `${gx.toFixed(1)}px`);
+    this.root.style.setProperty('--sgy', `${gy.toFixed(1)}px`);
+    this.root.style.setProperty('--sgr', `${r.toFixed(1)}px`);
+    this.el.svg.setAttribute('viewBox', `0 0 ${this.v.vw} ${this.v.vh}`);
+    this._reticle();
+    this._placeBracket(0);
+  }
+  _reticle() {
+    const { gx, gy, r, vw, vh } = this.v;
+    const polar = (ang, rad) => {
+      const a = (ang - 90) * Math.PI / 180;
+      return [gx + Math.cos(a) * rad, gy + Math.sin(a) * rad];
+    };
+    const arc = (rad, a0, a1, cls) => {
+      const p0 = polar(a0, rad);
+      const p1 = polar(a1, rad);
+      const large = a1 - a0 > 180 ? 1 : 0;
+      return `<path d="M${p0[0].toFixed(1)} ${p0[1].toFixed(1)} A${rad.toFixed(1)} ${rad.toFixed(1)} 0 ${large} 1 ${p1[0].toFixed(1)} ${p1[1].toFixed(1)}" class="${cls}"/>`;
+    };
+    const r1 = r * 1.35;
+    const r2 = r * 1.12;
+    let s = '';
+    s += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${r1.toFixed(1)}" class="sg-line"/>`;
+    s += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${r2.toFixed(1)}" class="sg-line-soft"/>`;
+    s += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="${(r * 1.055).toFixed(1)}" class="sg-line-hot" opacity=".38"/>`;
+    for (let i = 0; i < 120; i++) {
+      const ang = i * 3;
+      const a = (ang - 90) * Math.PI / 180;
+      const major = i % 10 === 0;
+      const mid = i % 5 === 0;
+      const len = major ? 13 : mid ? 7 : 3.5;
+      const x0 = gx + Math.cos(a) * r1;
+      const y0 = gy + Math.sin(a) * r1;
+      const x1 = gx + Math.cos(a) * (r1 + len);
+      const y1 = gy + Math.sin(a) * (r1 + len);
+      s += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" class="${major ? 'sg-tick sg-tick-major' : 'sg-tick'}"/>`;
+    }
+    let rotA = '';
+    [[0, 24], [39, 55], [76, 98], [111, 124], [153, 181], [205, 227], [240, 255], [283, 311], [331, 346]].forEach(([a0, a1], i) => {
+      rotA += arc(r1 + 19, a0, a1, i % 3 === 2 ? 'sg-arc-thin' : 'sg-arc');
+    });
+    s += `<g class="sg-rot-a">${rotA}</g>`;
+    let rotB = '';
+    [[8, 40], [86, 122], [146, 178], [236, 258]].forEach(([a0, a1]) => { rotB += arc(r * 1.225, a0, a1, 'sg-arc-thin'); });
+    s += `<g class="sg-rot-b">${rotB}</g>`;
+    const cx0 = gx - r1 - 22, cx1 = gx + r1 + 22, cy0 = gy - r1 - 22, cy1 = gy + r1 + 22;
+    s += `<line x1="${Math.max(0, cx0).toFixed(1)}" y1="${gy.toFixed(1)}" x2="${(gx - r2).toFixed(1)}" y2="${gy.toFixed(1)}" class="sg-line-soft" opacity="${gx - r1 - 22 < 0 ? 0 : 1}"/>`;
+    s += `<line x1="${(gx + r2).toFixed(1)}" y1="${gy.toFixed(1)}" x2="${Math.min(vw, cx1).toFixed(1)}" y2="${gy.toFixed(1)}" class="sg-line-soft"/>`;
+    s += `<line x1="${gx.toFixed(1)}" y1="${Math.max(0, cy0).toFixed(1)}" x2="${gx.toFixed(1)}" y2="${(gy - r2).toFixed(1)}" class="sg-line-soft"/>`;
+    s += `<line x1="${gx.toFixed(1)}" y1="${(gy + r2).toFixed(1)}" x2="${gx.toFixed(1)}" y2="${Math.min(vh, cy1).toFixed(1)}" class="sg-line-soft"/>`;
+    s += `<circle cx="${gx.toFixed(1)}" cy="${gy.toFixed(1)}" r="13" class="sg-line-hot" opacity=".5"/>`;
+    s += `<path d="M${(gx - 8).toFixed(1)} ${gy.toFixed(1)}H${(gx + 8).toFixed(1)} M${gx.toFixed(1)} ${(gy - 8).toFixed(1)}V${(gy + 8).toFixed(1)}" class="sg-cross"/>`;
+    if (vw > 760) {
+      [['000', 0], ['090', 90], ['180', 180], ['270', 270]].forEach(([txt, ang]) => {
+        const [lx, ly] = polar(ang, r1 - 16);
+        s += `<text x="${lx.toFixed(1)}" y="${(ly + 3).toFixed(1)}" text-anchor="middle" class="sg-label">${txt}</text>`;
+      });
+    }
+    this.el.svg.innerHTML = s;
+    this.el.rotA = this.el.svg.querySelector('.sg-rot-a');
+    this.el.rotB = this.el.svg.querySelector('.sg-rot-b');
+  }
+  _projectTarget() {
+    if (!this.v) return { x: 0, y: 0, front: false };
+    const v = latLonToLocalDir(this.target.lat, this.target.lon, new THREE.Vector3())
+      .applyQuaternion(earthGroup.quaternion)
+      .multiplyScalar(BASE_R * state.zoom);
+    const r = this.v.rect;
+    return {
+      x: r.left + ((640 + v.x) / W) * r.width,
+      y: r.top + ((CENTER_Y - v.y) / H) * r.height,
+      front: v.z > 0.02,
+    };
+  }
+  _placeBracket(t) {
+    if (!this.el || !this.el.lockBox) return;
+    const p = this._projectTarget();
+    const show = !!this.v && p.front && t > 0.35;
+    this.el.lockBox.classList.toggle('show', show);
+    if (!show) return;
+    this.el.lockBox.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 50%))`;
+    this.el.lockBox.classList.toggle('flip', p.x > this.v.vw - 230);
+  }
+  _wave(t, amp) {
+    const n = 64;
+    const mid = 33;
+    const h = 66;
+    let d = '';
+    for (let i = 0; i < n; i++) {
+      const x = i / (n - 1) * 300;
+      const env = 0.38 + 0.62 * Math.pow(Math.sin(Math.PI * i / (n - 1)), 0.55);
+      const y = clamp(mid - amp * env * (Math.sin(i * 0.55 + t * 6.2) * 0.55 + Math.sin(i * 1.27 - t * 9.4) * 0.29 + Math.sin(i * 2.45 + t * 14.7) * 0.16), 2, h - 2);
+      d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return d;
+  }
+  _tickUI(t) {
+    const p = clamp((t - 0.22) / (CAP_HANDOFF_AT - 0.22), 0, 1);
+    const pct = Math.round(p * 100);
+    const pctText = `${String(pct).padStart(3, '0')}%`;
+    this.el.fill.style.width = `${(p * 100).toFixed(1)}%`;
+    this.el.mFill.style.width = `${(p * 100).toFixed(1)}%`;
+    this.el.pct.textContent = pctText;
+    const tText = `T+${t.toFixed(1).padStart(4, '0')}`;
+    this.el.elapsed.textContent = tText;
+    this.el.mMeta.textContent = `${tText} · ${pctText}`;
+    const sec = Math.floor(t);
+    if (sec !== this._lastSec) {
+      this._lastSec = sec;
+      this.el.clock.textContent = new Date().toISOString().slice(11, 19);
+    }
+    let val;
+    if (this.locked) val = this.target.finalRange;
+    else {
+      const q = clamp((t - 0.55) / 4.75, 0, 1);
+      const e = 1 - Math.pow(1 - q, 3);
+      val = this.target.startRange + (this.target.finalRange - this.target.startRange) * e;
+    }
+    const rText = val.toFixed(1);
+    if (rText !== this.rangeText) {
+      this.rangeText = rText;
+      this.el.range.textContent = rText;
+      this.el.mRange.textContent = rText;
+    }
+    const logAt = [0.22, 0.48, 0.74, 1.0, 1.28, 1.5];
+    this.el.logs.forEach((el, i) => el.classList.toggle('on', t >= logAt[i] || i === 5 && t >= 1.5));
+    const ampMap = { boot: 1.3, scan: 7.5, detect: 13.5, lock: 6.2, handoff: 4.4 };
+    const amp = ampMap[this.phase] || 1.2;
+    if (this.lastWave < 0 || t - this.lastWave > 0.075) {
+      this.lastWave = t;
+      this.el.wave.setAttribute('d', this._wave(t, amp + Math.sin(t * 3.7) * (this.phase === 'detect' ? 1.5 : 0.5)));
+      const specBoost = this.phase === 'boot' ? 0.35 : this.phase === 'lock' ? 0.55 : 0.85;
+      this.el.bars.forEach((b, i) => {
+        const v = Math.abs(Math.sin(i * 0.77 + t * 2.7 + Math.sin(i * 1.31 + t) * 1.7));
+        const v2 = Math.abs(Math.sin(i * 0.21 + t * 1.37));
+        b.style.transform = `scaleY(${(0.12 + (0.22 * v + 0.66 * v2) * specBoost).toFixed(3)})`;
+      });
+    }
+    if (this.lastBin < 0 || t - this.lastBin > 0.26) {
+      this.lastBin = t;
+      const step = Math.floor(t * 3.8);
+      let hex = '';
+      for (let j = 0; j < 4; j++) {
+        let x = (Math.sin(step * 1.71 + j * 4.13) * 0.5 + 0.5 + 0.13) * 0x7fffffff;
+        x = (Math.floor(x) ^ (Math.floor(t * 10) + j * 7919)) >>> 0;
+        hex += x.toString(16).toUpperCase().padStart(8, '0') + ' ';
+      }
+      this.el.bin.textContent = hex.trim();
+    }
+    const deg = (t * 32) % 360;
+    this.el.sweep.style.transform = `translate(-50%, -50%) rotate(${deg.toFixed(1)}deg)`;
+    this.el.wedge.style.transform = `translate(-50%, -50%) rotate(${(52 - deg * 0.64).toFixed(1)}deg)`;
+    if (this.el.rotA) this.el.rotA.setAttribute('transform', `rotate(${(t * 5.2) % 360} ${this.v.gx.toFixed(1)} ${this.v.gy.toFixed(1)})`);
+    if (this.el.rotB) this.el.rotB.setAttribute('transform', `rotate(${(-t * 8.4) % 360} ${this.v.gx.toFixed(1)} ${this.v.gy.toFixed(1)})`);
+    this._placeBracket(t);
+    if ((this.phase === 'scan' || this.phase === 'detect') && t - this.lastPing > 0.95) {
+      this.lastPing = t;
+      sfx.captureCue('tick');
+    }
+  }
+  tick() {
+    if (!this.active) return;
+    const t = Math.max(0, (performance.now() - this.startedAt) / 1000);
+    const p = t < 1.15 ? 'boot' : t < 3.05 ? 'scan' : t < CAP_LOCK_AT ? 'detect' : t < CAP_HANDOFF_AT ? 'lock' : 'handoff';
+    if (p !== this.phase) this._setPhase(p);
+    this._tickUI(t);
+  }
+}
+const signalCapture = new SignalCapture();
+
 function bindUI() {
   bindSearch();
+  const bindCaptureEntry = (id) => {
+    const el = $(id);
+    if (el) el.addEventListener('click', (e) => { e.preventDefault(); signalCapture.toggle(); });
+  };
+  bindCaptureEntry('captureBtn');
+  bindCaptureEntry('mCaptureBtn');
   dom.zoomRange.addEventListener('input', () => { briefing.ensureAutoStart(); setZoom(parseFloat(dom.zoomRange.value)); });
   $('zoomIn').addEventListener('click', () => { briefing.ensureAutoStart(); setZoom(state.targetZoom + ZOOM_STEP); });
   $('zoomOut').addEventListener('click', () => { briefing.ensureAutoStart(); setZoom(state.targetZoom - ZOOM_STEP); });
@@ -2290,6 +2827,11 @@ function bindUI() {
   dom.brightDown.addEventListener('click', () => changeBrightness(-BRIGHT_STEP));
   dom.themeOpts.forEach((btn) => btn.addEventListener('click', () => applyTheme(btn.dataset.theme)));
   window.addEventListener('keydown', (e) => {
+    if (signalCapture.active) {
+      if (e.key === 'Escape') { e.preventDefault(); signalCapture.exit(); }
+      else if (e.key === 'l' || e.key === 'L' || e.key === 'r' || e.key === 'R') { e.preventDefault(); signalCapture.replay(); }
+      return;
+    }
     if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey) {
       e.preventDefault();
       focusSearch();
@@ -2311,6 +2853,7 @@ function bindUI() {
     else if (k === 'ArrowRight') { e.preventDefault(); briefing.ensureAutoStart(); rotateByStep(4, 0); }
     else if (k === 'ArrowUp') { e.preventDefault(); briefing.ensureAutoStart(); rotateByStep(0, 2); }
     else if (k === 'ArrowDown') { e.preventDefault(); briefing.ensureAutoStart(); rotateByStep(0, -2); }
+    else if (k === 'l' || k === 'L') { e.preventDefault(); signalCapture.start(); }
     else if (k === 't' || k === 'T') { applyTheme(state.theme === 'military' ? 'tech' : 'military'); }
     else if (k === '[') { changeBrightness(-BRIGHT_STEP); }
     else if (k === ']') { changeBrightness(BRIGHT_STEP); }
@@ -2434,6 +2977,7 @@ function fitStage() {
     dom.stage.style.top = `${Math.round(centerY)}px`;
     dom.stage.style.transform = `translate(-50%, -50%) scale(${stageScale})`;
     state.stageScale = stageScale;
+    if (signalCapture.active) signalCapture.layout();
     if (renderer && composer) {
       clearTimeout(renderResizeTimer);
       renderResizeTimer = setTimeout(() => applyStageResolution(stageScale), 120);
@@ -2447,6 +2991,7 @@ function fitStage() {
   const stageScale = Math.max(0.1, scale);
   dom.stage.style.transform = `translate(-50%, -50%) scale(${stageScale})`;
   state.stageScale = stageScale;
+  if (signalCapture.active) signalCapture.layout();
   if (renderer && composer) {
     clearTimeout(renderResizeTimer);
     renderResizeTimer = setTimeout(() => applyStageResolution(stageScale), 120);
@@ -2971,6 +3516,7 @@ function animate(ms) {
   syncAxisHUD(new Date());
   updateClock();
   briefing.tick();
+  signalCapture.tick();
 
   composer.render();
 }
@@ -3153,6 +3699,7 @@ async function boot() {
       setBrightness: (v) => applyBrightness(v),
       realEarth: () => realEarthMat,
       briefing,
+      capture: signalCapture,
       sfx,
       ambience,
       audio: () => ({

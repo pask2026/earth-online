@@ -354,6 +354,12 @@ body[data-theme="military"][data-lang="zh"] .cap-en { color: rgba(222, 208, 177,
 .topbar-right .ghost-btn { padding-left: 8px; padding-right: 8px; }
 .topbar-right .lang-opt { padding: 0 5px; }
 .topbar-right .theme-opt { padding: 0 6px; }
+@media (max-width: 1500px) {
+  .topbar-right .clock { display: none; }
+}
+@media (max-width: 1100px) {
+  .topbar-center .search-wrap { width: 286px; }
+}
 .search-wrap {
   position: relative;
   width: 316px;
