@@ -8,15 +8,15 @@
   <title>地球 ONLINE · 世界地图终端</title>
   <!-- Deployed copy: static base so the preload scanner, stylesheets,
        module graph, textures and audio all resolve through jsDelivr edge. -->
-  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v42/">
+  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v43/">
   <link rel="preload" href="./assets/fonts/rajdhani-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/kata-han-black.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <link id="milCss" rel="stylesheet" href="./military.css" disabled>
-  <link rel="stylesheet" href="./shared.css?v=2">
+  <link rel="stylesheet" href="./shared.css?v=3">
   <link rel="stylesheet" href="./mobile.css?v=3">
-  <link rel="stylesheet" href="./capture.css?v=2">
+  <link rel="stylesheet" href="./capture.css?v=5">
   <script type="importmap">
   {
     "imports": {
@@ -57,6 +57,7 @@
           <span class="brand-main" id="brandMain">EARTH ONLINE</span>
           <span class="brand-slash">/</span>
           <span class="brand-sub" id="brandSub">WORLD SERVER TERMINAL</span>
+          <span class="clock"><small>北京时间</small><span id="clock">--:--:--</span></span>
         </div>
         <div class="topbar-center">
           <div class="search-wrap" id="searchWrap">
@@ -68,7 +69,6 @@
           </div>
         </div>
         <div class="topbar-right">
-          <span class="clock"><small>北京时间</small><span id="clock">--:--:--</span></span>
           <button class="ghost-btn voice-btn" id="voiceBtn" type="button" aria-pressed="false" title="播放 / 暂停开屏简报（首次点击或拖动地球时自动开始）">
             <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="voiceLabel">英文女声</span>
           </button>
@@ -100,8 +100,8 @@ ONLINE</h1>
         <p class="hero-copy" id="heroCopy">欢迎登录地球 Online。这颗 45 亿岁的服务器仍在运行——拖动世界，缩放地图，点选任意坐标，看看你此刻在线的地方。</p>
         <div class="view-axis">
           <div class="axis-label"><span id="axisLabelZh">当前视轴</span><em id="axisLabelEn">YOUR CURRENT VIEW AXIS</em><i aria-hidden="true"></i></div>
-          <div class="axis-coords"><span id="axisLat">30.57°N</span><b>/</b><span id="axisLon">114.38°E</span></div>
-          <div class="axis-sub"><span id="axisPlace">武汉 · 东湖</span><em class="axis-zh">视轴中心</em><span class="axis-alt" id="axisAlt">视距 402 km</span></div>
+          <div class="axis-coords"><span id="axisLat">43.79°N</span><b>/</b><span id="axisLon">87.63°E</span></div>
+          <div class="axis-sub"><span id="axisPlace">乌鲁木齐 · 天山区</span><em class="axis-zh">视轴中心</em><span class="axis-alt" id="axisAlt">视距 402 km</span></div>
         </div>
         <div class="hero-hint" aria-label="操作提示">
           <div><i class="k k-zh">拖动</i><span id="hintDrag">拖动旋转星球</span></div>
@@ -120,20 +120,20 @@ ONLINE</h1>
           <div class="empty-latin" id="emptyLatin">SELECT A LOCATION ON EARTH</div>
           <p id="emptyCopy">点击地球上的任意位置，或拖动世界自由探索——游戏仍在进行，而你在其中。</p>
           <div class="empty-coords tech-only">
-            <div><span>视角原点 ORIGIN</span><b>东湖 · 30.57°N / 114.38°E</b></div>
+            <div><span>视角原点 ORIGIN</span><b>天山区 · 43.79°N / 87.63°E</b></div>
             <div><span>坐标基准 DATUM</span><b>WGS 84 · 实时计算</b></div>
           </div>
           <div class="empty-coords mil-only">
-            <div><span>起图点 ORIGIN</span><b>东湖 · 30.57°N / 114.38°E</b></div>
+            <div><span>起图点 ORIGIN</span><b>天山区 · 43.79°N / 87.63°E</b></div>
             <div><span>图幅分带 GRID ZONE</span><b>50R · UTM 投影</b></div>
             <div><span>坐标基准 DATUM</span><b>WGS 84 · 实时解算</b></div>
           </div>
         </div>
         <div class="readout-data" id="readData" hidden>
-          <div class="r-place"><span id="rPlace">武汉 · 东湖</span><small id="rPlaceLatin">WUHAN · EAST LAKE</small></div>
+          <div class="r-place"><span id="rPlace">乌鲁木齐 · 天山区</span><small id="rPlaceLatin">URUMQI · TIANSHAN DIST.</small></div>
           <div class="r-coords">
-            <div><label><em>LAT</em> 纬度</label><span id="rLat">30.57°N</span></div>
-            <div><label><em>LON</em> 经度</label><span id="rLon">114.38°E</span></div>
+            <div><label><em>LAT</em> 纬度</label><span id="rLat">43.79°N</span></div>
+            <div><label><em>LON</em> 经度</label><span id="rLon">87.63°E</span></div>
           </div>
           <div class="r-geo">
             <div><label>UTM / 通用横轴墨卡托</label><b id="rUtm">50R 248845E 3384567N</b></div>
@@ -153,7 +153,7 @@ ONLINE</h1>
       <div class="legend" aria-hidden="true">
         <span><i class="lg-dot cyan"></i>陆地节点</span>
         <span><i class="lg-dot amber"></i>城市灯火</span>
-        <span class="legend-src">AOR 30.57°N / 114.38°E · GRID 50R · NASA BLUE MARBLE / BLACK MARBLE</span>
+        <span class="legend-src">AOR 43.79°N / 87.63°E · GRID 50R · NASA BLUE MARBLE / BLACK MARBLE</span>
       </div>
       <div class="footnote" aria-hidden="true">WGS 84 · UTM / MGRS · 276,000 LAND PARTICLES · 19,600 CITY LIGHTS · WEBGL 2</div>
 
@@ -167,7 +167,7 @@ ONLINE</h1>
         <span class="dock-lead rot-lead">缩放</span>
         <button class="zoom-btn" id="zoomOut" type="button" aria-label="拉远" title="拉远（−）">−</button>
         <div class="zoom-track-wrap">
-          <input id="zoomRange" type="range" min="0.82" max="2.4" step="0.01" value="1" aria-label="缩放比例">
+          <input id="zoomRange" type="range" min="0.82" max="4" step="0.01" value="1" aria-label="缩放比例">
         </div>
         <button class="zoom-btn" id="zoomIn" type="button" aria-label="拉近" title="拉近（+）">+</button>
         <span class="zoom-val" id="zoomVal">1.00×</span>
@@ -187,7 +187,7 @@ ONLINE</h1>
         <span class="dock-divider" aria-hidden="true"></span>
         <button class="reset-btn" id="resetBtn" type="button" title="回到初始视轴（双击地球 / Esc / 0）">
           <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.2 5.2A4 4 0 1 1 3 8.7M2 2.4V5.4H5" stroke="currentColor" stroke-width="1.1" stroke-linecap="square"/></svg>
-          重置于东湖
+          重置于天山区
         </button>
       </div>
 
@@ -278,7 +278,7 @@ ONLINE</h1>
     <section id="mPanel" aria-label="坐标读数与地图控制">
       <div class="m-panel-head"><span>坐标读数 <em>WORLD COORDINATE</em></span><span class="m-head-tools"><span id="mPanelTag">WGS 84 · 实时解算</span><button class="m-capture-btn" id="mCaptureBtn" type="button" aria-label="启动信号捕获 HUD" title="启动信号捕获 HUD">信号捕获</button></span></div>
       <div id="mEmpty" class="m-empty">
-        <div class="m-axis"><span>视轴中心</span><b id="mAxisLat">30.57°N</b><span class="m-slash">/</span><b id="mAxisLon">114.38°E</b><small id="mAxisPlace">武汉 · 东湖</small></div>
+        <div class="m-axis"><span>视轴中心</span><b id="mAxisLat">43.79°N</b><span class="m-slash">/</span><b id="mAxisLon">87.63°E</b><small id="mAxisPlace">乌鲁木齐 · 天山区</small></div>
         <p class="m-hint">单指拖动旋转 · 双指开合缩放 · 轻点地表读取坐标</p>
       </div>
       <div id="mPick" class="m-pick" hidden>
@@ -298,7 +298,7 @@ ONLINE</h1>
           <button class="m-step" id="mZoomOut" type="button" aria-label="缩小地图" title="缩小">−</button>
           <span id="mZoomVal">1.00×</span>
           <button class="m-step" id="mZoomIn" type="button" aria-label="放大地图" title="放大">+</button>
-          <button class="m-text-btn" id="mReset" type="button">回到东湖</button>
+          <button class="m-text-btn" id="mReset" type="button">回到天山区</button>
         </div>
         <div class="m-bgm-ctl">
           <button class="m-step m-bgm" id="mBgmPrev" type="button" aria-label="上一首背景音乐" title="上一首背景音乐">‹</button>
@@ -318,7 +318,7 @@ ONLINE</h1>
   <div id="capture" hidden aria-hidden="true"></div>
 </div>
 <noscript><div class="noscript">请启用 JavaScript 以进入地球 ONLINE。</div></noscript>
-  <script type="module" src="./app.js?v=42"></script>
+  <script type="module" src="./app.js?v=55"></script>
   <script type="module" src="./mobile.js?v=3"></script>
 </body>
 </html>

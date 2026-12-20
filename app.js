@@ -28,13 +28,17 @@ const BASE_R = 238;            // px per world unit at zoom 1  → Earth 476 px 
 const CENTER_Y = 334;          // screen y of the Earth centre
 const Y_SHIFT = H / 2 - CENTER_Y;
 const ZOOM_MIN = 0.82;
-const ZOOM_MAX = 2.4;
+const ZOOM_MAX = 4.0;
 const ZOOM_STEP = 0.2;
 const HW_SCALE = 0.88;         // fixed frame around the Earth
 const GYRO_SCALE = 0.9;        // orbits, scaled together with the Earth
 const PROJ_SCALE = 0.92;
-const INIT_LAT = 30.57;        // Wuhan · East Lake
-const INIT_LON = 114.38;
+const INIT_LAT = 43.7946;      // Urumqi · Tianshan District
+const INIT_LON = 87.6316;
+const HOME_DISTRICT = Object.freeze({
+  lat: 43.7946, lon: 87.6316, zh: '乌鲁木齐 · 天山区', en: 'URUMQI · TIANSHAN DIST.',
+  region: '中国 · 新疆维吾尔自治区 · 乌鲁木齐市', tz: 'Asia/Shanghai',
+});
 // Labelled as the nearest listed city only while genuinely nearby (and on land
 // for non-city-centre clicks). Outside this radius the country / sea lookup wins.
 const CITY_RADIUS_KM = 50;
@@ -63,6 +67,7 @@ const dom = {
   fatal: $('fatal'), fatalMsg: $('fatalMsg'),
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const smoothstep = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /* ------------------------------------------------------------------ dual-theme copy
@@ -263,10 +268,30 @@ CITY_ROWS.push(
 );
 // Sub-city districts are first-class search entries; override forces the
 // district label instead of letting nearestCity fall back to Urumqi city.
-const DISTRICT_ROWS = [
-  [43.7946, 87.6316, '乌鲁木齐 · 天山区', 'URUMQI · TIANSHAN DIST.', '中国 · 新疆维吾尔自治区 · 乌鲁木齐市',
-    ['乌鲁木齐天山区', '乌鲁木齐市天山区', '天山区', '乌市天山区', 'tianshan district', 'urumqi tianshan', 'tianshanqu', 'wulumuqitianshanqu', 'wlmqtsq']],
+// All eight county-level divisions of Urumqi are listed (also drawn by the
+// planar lock map from assets/geo/urumqi-districts.json).
+const URUMQI_DISTRICTS = [
+  { name: '天山区', en: 'TIANSHAN', full: 'URUMQI · TIANSHAN DIST.', lat: 43.796428, lon: 87.620116,
+    aliases: ['乌鲁木齐天山区', '乌鲁木齐市天山区', '天山区', '乌市天山区', 'tianshan district', 'urumqi tianshan', 'tianshanqu', 'wulumuqitianshanqu', 'wlmqtsq'] },
+  { name: '沙依巴克区', en: 'SAYBAGH', full: 'URUMQI · SAYBAGH DIST.', lat: 43.788872, lon: 87.596639,
+    aliases: ['沙巴克区', '沙依巴克', '沙区', 'saybagh', 'saybagh district', 'shayibake', 'shayibakequ', 'wlmqsybkq'] },
+  { name: '新市区', en: 'XINSHI', full: 'URUMQI · XINSHI DIST.', lat: 43.870882, lon: 87.560653,
+    aliases: ['乌鲁木齐新市区', '高新市区', '高新区新市区', 'xinshi', 'xinshi district', 'xinshiqu', 'wlmqxinshiqu'] },
+  { name: '水磨沟区', en: 'SHUIMOGOU', full: 'URUMQI · SHUIMOGOU DIST.', lat: 43.816747, lon: 87.613093,
+    aliases: ['水磨沟', '水区', 'shuimogou', 'shuimogou district', 'shuimogouqu', 'wlmqsmgq'] },
+  { name: '头屯河区', en: 'TOUTUNHE', full: 'URUMQI · TOUTUNHE DIST.', lat: 43.876053, lon: 87.425823,
+    aliases: ['头区', '头屯河', 'toutunhe', 'toutunhe district', 'toutunhequ', 'wlmqtthq'] },
+  { name: '达坂城区', en: 'DABANCHENG', full: 'URUMQI · DABANCHENG DIST.', lat: 43.36181, lon: 88.30994,
+    aliases: ['达坂城', '达区', 'dabancheng', 'dabancheng district', 'dabanchengqu', 'wlmqdbcq'] },
+  { name: '米东区', en: 'MIDONG', full: 'URUMQI · MIDONG DIST.', lat: 43.960982, lon: 87.691801,
+    aliases: ['米泉', '米东', 'midong', 'midong district', 'midongqu', 'wlmqmdq'] },
+  { name: '乌鲁木齐县', en: 'URUMQI COUNTY', full: 'URUMQI · URUMQI COUNTY', lat: 43.38505, lon: 87.350611,
+    aliases: ['乌鲁木齐县', '乌县', '南山', 'urumqi county', 'wulumuqixian', 'wlmqx'] },
 ];
+const DISTRICT_ROWS = URUMQI_DISTRICTS.map((d) => [
+  d.lat, d.lon, `乌鲁木齐 · ${d.name}`, d.full, '中国 · 新疆维吾尔自治区 · 乌鲁木齐市',
+  [`乌鲁木齐${d.name}`, `乌鲁木齐市${d.name}`, ...d.aliases],
+]);
 const CITIES = CITY_ROWS.map((r) => ({
   lat: r[0], lon: r[1], zh: r[2], en: r[3], country: r[4], countryEn: r[5], continent: r[6], tz: r[7],
   cosLat: Math.cos(r[0] * D2R),
@@ -312,8 +337,43 @@ function isLandAt(lat, lon) {
 
 /* ---- geography: Natural Earth countries + curated seas ------------------ */
 let GEO_FEATURES = null;
+let URUMQI_FEATURES = [];
+// Baked OSM z10 raster (amber tactical recolour) used under the local-plane HUD.
+// Coordinates describe a col×row mosaic; the canvas re-projects each tile into the
+// local equirectangular frame so it lines up with the district vectors.
+const PLANAR_TILES = { img: null, ready: false, failed: false, z: 10, x0: 758, x1: 765, y0: 367, y1: 377, ver: 0 };
+// z11 street-level mosaic for the urban-core detail inset (same recolour recipe).
+const PLANAR_CORE = { img: null, ready: false, failed: false, z: 11, x0: 1521, x1: 1523, y0: 745, y1: 747, ver: 0 };
+function loadPlanarBasemap() {
+  if (PLANAR_TILES.img) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => { PLANAR_TILES.ready = true; PLANAR_TILES.ver++; };
+  img.onerror = () => { PLANAR_TILES.failed = true; };
+  img.src = './assets/geo/urumqi-osm-z10-amber.webp';
+  PLANAR_TILES.img = img;
+}
+function loadPlanarCore() {
+  if (PLANAR_CORE.img) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.onload = () => { PLANAR_CORE.ready = true; PLANAR_CORE.ver++; };
+  img.onerror = () => { PLANAR_CORE.failed = true; };
+  img.src = './assets/geo/urumqi-osm-z11-core-amber.webp';
+  PLANAR_CORE.img = img;
+}
 function decodeCountryGeo(payload) {
   GEO_FEATURES = Array.isArray(payload.features) ? payload.features : [];
+}
+function decodeUrumqiGeo(payload) {
+  URUMQI_FEATURES = payload && Array.isArray(payload.features) ? payload.features : [];
+}
+function urumqiDistrictAt(lat, lon) {
+  if (!URUMQI_FEATURES.length || lat < 42.6 || lat > 45.2 || lon < 86.6 || lon > 89.2) return null;
+  for (const f of URUMQI_FEATURES) {
+    if (pointInFeature(lon, lat, f)) return f;
+  }
+  return null;
 }
 // Antimeridian-aware ray-casting on an [lon, lat] ring. Ring longitudes are
 // unwrapped sequentially around the ring's first vertex (so a Russian or
@@ -507,6 +567,22 @@ function resolvePlace(lat, lon, now = new Date()) {
   const land = isLandAt(lat, lon);
   const country = countryAt(lat, lon);
   const onLand = !!country || land;
+  // The home coordinate is a named sub-city district. Give it its own label
+  // whenever the crosshair is inside the district centre (not just at boot).
+  const uf = urumqiDistrictAt(lat, lon);
+  const isHome = !uf && haversineKm(lat, lon, HOME_DISTRICT.lat, HOME_DISTRICT.lon) <= 3.5;
+  if (uf || isHome) {
+    const meta = uf ? URUMQI_DISTRICTS.find((d) => d.name === uf.properties.name) : null;
+    const zh = meta ? `乌鲁木齐 · ${meta.name}` : HOME_DISTRICT.zh;
+    const en = meta ? meta.full : HOME_DISTRICT.en;
+    return {
+      isCity: true, lat, lon, city: null,
+      placeZh: zh, placeEn: en, short: zh,
+      region: HOME_DISTRICT.region, localTime: formatInTZ(now, HOME_DISTRICT.tz),
+      offsetLabel: offsetInTZ(now, HOME_DISTRICT.tz),
+      tz: HOME_DISTRICT.tz, isLand: true,
+    };
+  }
   // Exact city centre (within 25 km) is accepted even when the coarse mask
   // says "water" for a harbour city; beyond that we require land evidence so
   // open water a little off the coast is labelled by its sea, not by a city.
@@ -1165,8 +1241,8 @@ const BRIEF_TAG = {
 const BRIEF_CLIPS = [
   {
     id: 'vo_01_intro', meta: '开屏简报 · 01 / 05',
-    en: 'Welcome, player. You have entered Earth Online: a live, three dimensional holographic world map. Your spawn point is East Lake, Wuhan — thirty point five seven degrees north, one hundred fourteen point three eight degrees east. Server online. Enjoy the journey.',
-    zh: '欢迎登录地球 Online。您已进入一张实时三维全息世界地图。您的初始登录点：武汉东湖，北纬 30.57°，东经 114.38°。服务器在线，祝您旅途愉快。',
+    en: 'Welcome, player. You have entered Earth Online: a live, three dimensional holographic world map. Your spawn point is Tianshan District, Urumqi — forty three point seven nine degrees north, eighty seven point six three degrees east. Server online. Enjoy the journey.',
+    zh: '欢迎登录地球 Online。您已进入一张实时三维全息世界地图。您的初始登录点：乌鲁木齐天山区，北纬 43.79°，东经 87.63°。服务器在线，祝您旅途愉快。',
   },
   {
     id: 'vo_02_drag', meta: '开屏简报 · 02 / 05',
@@ -1185,8 +1261,8 @@ const BRIEF_CLIPS = [
   },
   {
     id: 'vo_05_finale', meta: '开屏简报 · 05 / 05',
-    en: 'Coordinates locked. Continue exploring the map, or return to East Lake to reset your spawn point. Earth Online will be here when you return. See you online.',
-    zh: '坐标已锁定。您可以继续探索地图，或返回东湖重置登录点。地球 Online 一直在线，我们回头见。',
+    en: 'Coordinates locked. Continue exploring the map, or return to Tianshan District to reset your spawn point. Earth Online will be here when you return. See you online.',
+    zh: '坐标已锁定。您可以继续探索地图，或返回天山区重置登录点。地球 Online 一直在线，我们回头见。',
   },
 ];
 class Briefing {
@@ -1301,7 +1377,7 @@ class Briefing {
     if (dom.captions) dom.captions.setAttribute('aria-hidden', 'false');
     document.body.classList.add('vo-on');
     const base = this.lang === 'zh' ? './assets/audio/zh/' : './assets/audio/';
-    this.audio.src = `${base}${c.id}.mp3?v=5`;
+    this.audio.src = `${base}${c.id}.mp3?v=6`;
     this.audio.load();
     this.playing = true;
     this._refresh();
@@ -1912,7 +1988,7 @@ const OCEAN_POINTS = [
 ];
 const POPULAR_SEARCH_KEYS = ['city:北京', 'city:上海', 'city:东京', 'country:France', 'sea:南海', 'city:纽约', 'city:悉尼', 'landmark:埃菲尔铁塔'];
 // These two stay searchable, but are kept out of the quick-pick / recent list.
-const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', 'district:乌鲁木齐 · 天山区']);
+const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', ...URUMQI_DISTRICTS.map((d) => `district:乌鲁木齐 · ${d.name}`)]);
 const SEARCH_RECENT_KEY = 'earth-online-search-recent-v1';
 let CITY_ALIASES_EXTRA = {};
 let SEARCH_ITEMS = [];
@@ -2305,6 +2381,34 @@ function bindSearch() {
    current picked coordinate (or the current view axis when nothing is picked). */
 const CAP_LOCK_AT = 5.65;
 const CAP_HANDOFF_AT = 8.4;
+const PLANAR_CN = "'Noto Sans SC','Source Han Sans SC','Microsoft YaHei',sans-serif";
+const PLANAR_MONO = "'JetBrains Mono','IBM Plex Mono',Consolas,monospace";
+const LIVE_TILE_CACHE = new Map();
+const liveTileUrl = (z, x, y) => `https://tile.openstreetmap.de/${z}/${x}/${y}.png`;
+const liveLonToX = (lon) => (lon + 180) / 360;
+const liveLatToY = (lat) => {
+  const s = Math.sin(lat * Math.PI / 180);
+  return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+};
+const liveXToLon = (x) => x * 360 - 180;
+const liveYToLat = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math.PI;
+const liveNiceStep = (v) => {
+  for (const s of [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 30]) if (s >= v) return s;
+  return 60;
+};
+let LIVE_FILTER_OK = null;
+function liveCanvasFilterOK() {
+  if (LIVE_FILTER_OK !== null) return LIVE_FILTER_OK;
+  try {
+    const a = document.createElement('canvas'); a.width = a.height = 1;
+    const ag = a.getContext('2d'); ag.fillStyle = '#000'; ag.fillRect(0, 0, 1, 1);
+    const b = document.createElement('canvas'); b.width = b.height = 1;
+    const bg = b.getContext('2d'); bg.filter = 'invert(1)'; bg.drawImage(a, 0, 0);
+    LIVE_FILTER_OK = bg.getImageData(0, 0, 1, 1).data[0] > 200;
+  } catch (e) { LIVE_FILTER_OK = false; }
+  return LIVE_FILTER_OK;
+}
+
 class SignalCapture {
   constructor() {
     this.root = $('capture');
@@ -2318,6 +2422,9 @@ class SignalCapture {
     this.lastBin = -1;
     this.lastPing = -1;
     this.rangeText = '';
+    this._planarKey = '';
+    this._planarBase = null;
+    this._planarInfo = null;
     this.origin = { lat: INIT_LAT, lon: INIT_LON };
     this.target = { lat: INIT_LAT, lon: INIT_LON, ground: 0, bearing: 0, finalRange: 402, startRange: 3775.4, code: '0201.7' };
     if (this.root) this._build();
@@ -2326,6 +2433,7 @@ class SignalCapture {
     const specBars = Array.from({ length: 42 }, () => '<i></i>').join('');
     this.root.innerHTML = `
       <div class="sg-bg" aria-hidden="true"></div>
+      <canvas class="sg-planar" id="sgPlanar" aria-hidden="true"></canvas>
       <div class="sg-vignette" aria-hidden="true"></div>
       <div class="sg-frame" aria-hidden="true"></div>
       <svg class="sg-svg" id="sgSvg" aria-hidden="true"></svg>
@@ -2394,6 +2502,12 @@ class SignalCapture {
         <div class="sg-lock-main"><span class="sg-lock-zh">目标锁定</span><b>LOCKED</b></div>
         <div class="sg-lock-sub"><span id="sgLockName">—</span><i>·</i><span id="sgLockCoord">—</span></div>
       </div>
+      <div class="sg-mapctl" id="sgMapCtl" role="group" aria-label="实时地图缩放控制">
+        <button class="sg-mapbtn" id="sgZoomOut" type="button" title="缩小（滚轮向下 / -）" aria-label="缩小地图">−</button>
+        <button class="sg-mapbtn" id="sgZoomIn" type="button" title="放大（滚轮向上 / +）" aria-label="放大地图">+</button>
+        <button class="sg-mapbtn wide" id="sgZoomReset" type="button" title="回到目标位置与初始缩放（0）" aria-label="回到目标位置">⌖</button>
+        <button class="sg-mapbtn tgt" id="sgZoomCore" type="button" title="飞往乌鲁木齐城区核心区（细看街区）">城区细览</button>
+      </div>
 
       <footer class="sg-foot">
         <div class="sg-progress">
@@ -2421,7 +2535,7 @@ class SignalCapture {
     `;
     const q = (id) => this.root.querySelector(`#${id}`);
     this.el = {
-      svg: q('sgSvg'), sweep: this.root.querySelector('.sg-sweep'), wedge: this.root.querySelector('.sg-wedge'),
+      svg: q('sgSvg'), planarCanvas: q('sgPlanar'), sweep: this.root.querySelector('.sg-sweep'), wedge: this.root.querySelector('.sg-wedge'),
       flash: q('sgFlash'), modeEn: q('sgModeEn'), modeZh: q('sgModeZh'), clock: q('sgClock'), elapsed: q('sgElapsed'),
       exit: q('sgExit'), range: q('sgRange'), ground: q('sgGround'), subAz: q('sgSubAz'), lockCode: q('sgLockCode'),
       az: q('sgAz'), elv: q('sgElv'), snr: q('sgSnr'), mag: q('sgMag'),
@@ -2433,6 +2547,7 @@ class SignalCapture {
       steps: [...this.root.querySelectorAll('.sg-steps span')], fill: q('sgFill'), phaseZh: q('sgPhaseZh'), pct: q('sgPct'),
       replay: q('sgReplay'), mCode: q('sgMCode'), mMode: q('sgMMode'), mRange: q('sgMRange'), mState: q('sgMState'),
       mStateEn: q('sgMStateEn'), mTarget: q('sgMTarget'), mFill: q('sgMFill'), mMeta: q('sgMMeta'), mReplay: q('sgMReplay'), mExit: q('sgMExit'),
+      mapCtl: q('sgMapCtl'), zoomOut: q('sgZoomOut'), zoomIn: q('sgZoomIn'), zoomReset: q('sgZoomReset'), zoomCore: q('sgZoomCore'),
     };
     const bind = (id, fn) => {
       const b = q(id);
@@ -2442,8 +2557,17 @@ class SignalCapture {
     bind('sgMExit', () => this.exit());
     bind('sgReplay', () => this.replay());
     bind('sgMReplay', () => this.replay());
+    bind('sgZoomOut', () => this._liveZoomStep(-0.9));
+    bind('sgZoomIn', () => this._liveZoomStep(0.9));
+    bind('sgZoomReset', () => this._liveReset());
+    bind('sgZoomCore', () => this._liveCore());
+    this._bindLiveControls();
   }
   toggle() { if (this.active) this.exit(); else this.start(); }
+  _canPlanar() {
+    const t = this.target;
+    return !!URUMQI_FEATURES.length && t.lat > 42.6 && t.lat < 45.2 && t.lon > 86.6 && t.lon < 89.2;
+  }
   start() {
     if (!initialized || !earthGroup || !this.root) return false;
     if (this.active) return true;
@@ -2479,7 +2603,9 @@ class SignalCapture {
     this.active = false;
     this.root.hidden = true;
     this.root.setAttribute('aria-hidden', 'true');
-    this.root.classList.remove('locked', 'handoff');
+    this.root.classList.remove('locked', 'handoff', 'planar');
+    this.live = null;
+    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.add('off');
     document.body.classList.remove('capture-on', 'locked');
     const btn = $('captureBtn');
     if (btn) { btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false'); }
@@ -2499,7 +2625,7 @@ class SignalCapture {
     this.lastBin = -1;
     this.lastPing = -1;
     this.rangeText = '';
-    this.root.classList.remove('locked', 'handoff');
+    this.root.classList.remove('locked', 'handoff', 'planar');
     document.body.classList.remove('locked');
     this.el.logs.forEach((el) => el.classList.remove('on'));
     this.el.cand1.classList.add('hot');
@@ -2510,6 +2636,7 @@ class SignalCapture {
     this.el.flash.classList.remove('go');
     this.el.range.textContent = this.target.startRange.toFixed(1);
     this.el.mRange.textContent = this.target.startRange.toFixed(1);
+    if (this._canPlanar() && this.v) this._liveStart(); else this.live = null;
     this.startedAt = performance.now();
     this._setPhase('boot');
   }
@@ -2518,6 +2645,7 @@ class SignalCapture {
     this.phase = phase;
     this.locked = phase === 'lock' || phase === 'handoff';
     this.root.dataset.phase = phase;
+    this.root.classList.toggle('planar', (phase === 'lock' || phase === 'handoff') && this._canPlanar());
     const COPY = {
       boot: { en: 'BOOT SEQUENCE', zh: '系统自检', stat: 'SYSTEM BOOT', statZh: '初始化地球终端…', step: 0 },
       scan: { en: 'SIGNAL SEARCH', zh: '波束扫描', stat: 'SEARCHING…', statZh: '正在搜索未知信号源…', step: 1 },
@@ -2630,6 +2758,20 @@ class SignalCapture {
     this.root.style.setProperty('--sgy', `${gy.toFixed(1)}px`);
     this.root.style.setProperty('--sgr', `${r.toFixed(1)}px`);
     this.el.svg.setAttribute('viewBox', `0 0 ${this.v.vw} ${this.v.vh}`);
+    this._planarKey = '';
+    this._planarBase = null;
+    if (this.live && this._canPlanar()) {
+      const fit = this._liveFitZ();
+      this.live.fit = fit;
+      this.live.minZ = Math.max(2, fit - 0.6);
+      if (!this.live.moved) {
+        this.live.lat = this.target.lat; this.live.lon = this.target.lon;
+        this.live.z = fit;
+      } else {
+        this.live.z = clamp(this.live.z, this.live.minZ, this.live.maxZ);
+      }
+      this._livePrefetch();
+    }
     this._reticle();
     this._placeBracket(0);
   }
@@ -2703,11 +2845,1051 @@ class SignalCapture {
   _placeBracket(t) {
     if (!this.el || !this.el.lockBox) return;
     const p = this._projectTarget();
-    const show = !!this.v && p.front && t > 0.35;
+    const show = !!this.v && p.front && t > 0.35 && !this.root.classList.contains('planar');
     this.el.lockBox.classList.toggle('show', show);
     if (!show) return;
     this.el.lockBox.style.transform = `translate(calc(${p.x.toFixed(1)}px - 50%), calc(${p.y.toFixed(1)}px - 50%))`;
     this.el.lockBox.classList.toggle('flip', p.x > this.v.vw - 230);
+  }
+  _rr(ctx, x, y, w, h, r) {
+    const q = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + q, y);
+    ctx.arcTo(x + w, y, x + w, y + h, q);
+    ctx.arcTo(x + w, y + h, x, y + h, q);
+    ctx.arcTo(x, y + h, x, y, q);
+    ctx.arcTo(x, y, x + w, y, q);
+    ctx.closePath();
+  }
+  // ─── 实时瓦片平面地图：真缩放 / 平移（OSM ZXY tiles，失败时退回烘焙底图） ───
+  _plateRect() {
+    if (!this.v) return null;
+    const vw = this.v.vw, vh = this.v.vh, mobile = vw <= 760;
+    const cx = this.v.gx, cy = this.v.gy;
+    const sideLimit = mobile ? 10 : Math.min(360, clamp(vw * 0.247, 270, 360));
+    const halfW = Math.max(120, Math.min(cx - sideLimit, vw - cx - sideLimit, 360));
+    const topLim = mobile ? 62 : 78, botLim = mobile ? 136 : 78;
+    const halfH = Math.max(140, Math.min(cy - topLim, vh - botLim - cy));
+    return { vw, vh, mobile, cx, cy, halfW, halfH, x0: cx - halfW, y0: cy - halfH, w: halfW * 2, h: halfH * 2 };
+  }
+  _liveStart() {
+    if (!this._canPlanar() || !this.v) { this.live = null; return; }
+    const fit = this._liveFitZ();
+    this.live = {
+      fit, z: fit, lat: this.target.lat, lon: this.target.lon,
+      minZ: Math.max(2, fit - 0.6), maxZ: 17.2,
+      pointers: new Map(), drag: null, pinch: null, moved: false, core: false,
+      ok: 0, err: 0, loading: 0, failed: false,
+      originKey: `${this.target.lat.toFixed(4)},${this.target.lon.toFixed(4)}`,
+    };
+    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.remove('off');
+    this._livePrefetch();
+  }
+  _liveFitZ() {
+    const r = this._plateRect();
+    if (!r || !this._canPlanar()) return 8.6;
+    const lat0 = this.target.lat, lon0 = this.target.lon;
+    const cosLat = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
+    let dx = 0, dy = 0;
+    for (const f of URUMQI_FEATURES) {
+      const rings = f && f.geometry && f.geometry.coordinates;
+      if (!rings) continue;
+      for (const poly of rings) for (const ring of poly) for (const pt of ring) {
+        dx = Math.max(dx, Math.abs(pt[0] - lon0));
+        dy = Math.max(dy, Math.abs(pt[1] - lat0));
+      }
+    }
+    const scale = Math.max(24, Math.min((r.halfW - 22) / Math.max(0.001, dx * cosLat), (r.halfH - 42) / Math.max(0.001, dy)));
+    return clamp(Math.log2(scale * cosLat * 360 / 256), 2, 16);
+  }
+  _liveTilesIn(x0, y0, w, h) {
+    const L = this.live; if (!L || !this.v) return [];
+    const cx = this.v.gx, cy = this.v.gy;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const world = 256 * Math.pow(2, L.z);
+    const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
+    const tz = Math.min(19, Math.max(2, Math.ceil(L.z + Math.log2(dpr) - 0.001)));
+    const n = Math.pow(2, tz);
+    const tx0 = Math.max(0, Math.floor((cX + (x0 - cx) / world) * n));
+    const tx1 = Math.min(n - 1, Math.floor((cX + (x0 + w - cx) / world) * n));
+    const ty0 = Math.max(0, Math.floor((cY + (y0 - cy) / world) * n));
+    const ty1 = Math.min(n - 1, Math.floor((cY + (y0 + h - cy) / world) * n));
+    const out = [];
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) out.push({ tx, ty, rec: this._liveTile(tz, tx, ty) });
+    return out;
+  }
+  _livePrefetch() { this._liveTilesIn(0, 0, this.v.vw, this.v.vh); }
+  _liveTile(tz, tx, ty) {
+    const key = `${tz}/${tx}/${ty}`;
+    let rec = LIVE_TILE_CACHE.get(key);
+    if (rec) {
+      if (rec.status === 'err' && performance.now() - rec.t > 12000) { LIVE_TILE_CACHE.delete(key); rec = null; }
+      else return rec;
+    }
+    rec = { status: 'loading', img: new Image(), tinted: null, t: performance.now() };
+    rec.img.decoding = 'async';
+    if (liveTileUrl(tz, tx, ty).startsWith('https://tile.openstreetmap.de/')) rec.img.crossOrigin = 'anonymous';
+    rec.img.onload = () => {
+      if (rec.status !== 'loading') return;
+      rec.tinted = this._tintTile(rec.img);
+      rec.status = 'ok';
+    };
+    rec.img.onerror = () => { rec.status = 'err'; rec.t = performance.now(); };
+    rec.img.src = liveTileUrl(tz, tx, ty);
+    LIVE_TILE_CACHE.set(key, rec);
+    setTimeout(() => { if (rec.status === 'loading') { rec.status = 'err'; rec.t = performance.now(); } }, 12000);
+    return rec;
+  }
+  _tintTile(img) {
+    try {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const g = c.getContext('2d'); if (!g) return img;
+      if (liveCanvasFilterOK()) {
+        g.filter = 'grayscale(1) invert(1) sepia(1) saturate(2.4) hue-rotate(-16deg) brightness(1.02) contrast(1.25)';
+        g.drawImage(img, 0, 0, 256, 256);
+        return c;
+      }
+      // Safari/WebKit without ctx.filter: luminance → amber ramp, same palette intent
+      g.drawImage(img, 0, 0, 256, 256);
+      const id = g.getImageData(0, 0, 256, 256), d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] === 0) continue;
+        const lum = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+        const v = 1 - lum;
+        d[i] = clamp((((1.139 * v * 1.02) - 0.5) * 1.25 + 0.5) * 255, 0, 255);
+        d[i + 1] = clamp((((0.875 * v * 1.02) - 0.5) * 1.25 + 0.5) * 255, 0, 255);
+        d[i + 2] = clamp((((0.443 * v * 1.02) - 0.5) * 1.25 + 0.5) * 255, 0, 255);
+      }
+      g.putImageData(id, 0, 0);
+      return c;
+    } catch (e) { return img; }
+  }
+  _liveZoomAt(newZ, px, py) {
+    const L = this.live; if (!L || L.failed || !this.v) return;
+    const z2 = clamp(newZ, L.minZ, L.maxZ);
+    if (Math.abs(z2 - L.z) < 1e-4) return;
+    const w0 = 256 * Math.pow(2, L.z), w1 = 256 * Math.pow(2, z2);
+    const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
+    const nx = cX + (px - this.v.gx) / w0 - (px - this.v.gx) / w1;
+    const ny = cY + (py - this.v.gy) / w0 - (py - this.v.gy) / w1;
+    L.z = z2;
+    L.lon = clamp(liveXToLon(nx), -179.99, 179.99);
+    L.lat = clamp(liveYToLat(ny), -84, 84);
+    L.moved = true; L.core = false;
+  }
+  _liveZoomStep(d) {
+    const L = this.live; if (!L || L.failed || !this.v) return;
+    this._liveZoomAt(L.z + d, this.v.gx, this.v.gy);
+  }
+  _liveReset() {
+    const L = this.live; if (!L || L.failed) return;
+    L.lat = this.target.lat; L.lon = this.target.lon; L.z = L.fit; L.moved = false; L.core = false;
+    if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
+  }
+  _liveCore() {
+    const L = this.live; if (!L || L.failed) return;
+    L.lat = 43.815; L.lon = 87.60; L.z = Math.min(L.maxZ, Math.max(12.25, L.fit + 3.2));
+    L.moved = true; L.core = true;
+  }
+  _liveReady() {
+    return !!(this.active && this.v && this.live && !this.live.failed && this.root.classList.contains('planar'));
+  }
+  _liveInPlate(e) {
+    const r = this._plateRect(); if (!r) return false;
+    return e.clientX >= r.x0 && e.clientX <= r.x0 + r.w && e.clientY >= r.y0 && e.clientY <= r.y0 + r.h;
+  }
+  _bindLiveControls() {
+    const c = this.el && this.el.planarCanvas; if (!c) return;
+    c.addEventListener('wheel', (e) => this._liveWheel(e), { passive: false });
+    c.addEventListener('pointerdown', (e) => this._liveDown(e));
+    c.addEventListener('pointermove', (e) => this._liveMove(e));
+    c.addEventListener('pointerup', (e) => this._liveUp(e));
+    c.addEventListener('pointercancel', (e) => this._liveUp(e));
+    c.addEventListener('dblclick', (e) => this._liveDbl(e));
+  }
+  _liveWheel(e) {
+    if (!this._liveReady() || !this._liveInPlate(e)) return;
+    e.preventDefault();
+    const L = this.live;
+    const dy = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1);
+    this._liveZoomAt(L.z + clamp(-dy * 0.0017, -1.2, 1.2), e.clientX, e.clientY);
+  }
+  _liveDown(e) {
+    if (!this._liveReady() || !this._liveInPlate(e)) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const L = this.live;
+    e.preventDefault();
+    try { this.el.planarCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+    L.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const ids = [...L.pointers.keys()];
+    if (ids.length === 1) {
+      const p = L.pointers.get(e.pointerId);
+      L.drag = { id: e.pointerId, sx: p.x, sy: p.y, lon: L.lon, lat: L.lat }; L.pinch = null;
+    } else if (ids.length === 2) {
+      const a = L.pointers.get(ids[0]), b = L.pointers.get(ids[1]);
+      L.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z0: L.z, lon: L.lon, lat: L.lat };
+      L.drag = null;
+    }
+  }
+  _liveMove(e) {
+    const L = this.live; if (!L || !L.pointers.has(e.pointerId)) return;
+    const p = L.pointers.get(e.pointerId); p.x = e.clientX; p.y = e.clientY;
+    if (L.pinch && L.pointers.size >= 2) {
+      e.preventDefault();
+      const pts = [...L.pointers.values()].slice(0, 2);
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+      const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2, q = L.pinch;
+      const w0 = 256 * Math.pow(2, q.z0);
+      L.z = q.z0; L.lon = q.lon; L.lat = q.lat;
+      const nx = liveLonToX(q.lon) + (mx - q.mx) / w0, ny = liveLatToY(q.lat) + (my - q.my) / w0;
+      L.lon = clamp(liveXToLon(nx), -179.99, 179.99);
+      L.lat = clamp(liveYToLat(ny), -84, 84);
+      this._liveZoomAt(q.z0 + Math.log2(d / q.d0), mx, my);
+      L.moved = true;
+    } else if (L.drag && L.drag.id === e.pointerId) {
+      const dx = e.clientX - L.drag.sx, dy = e.clientY - L.drag.sy;
+      if (Math.abs(dx) + Math.abs(dy) > 1) {
+        e.preventDefault();
+        const world = 256 * Math.pow(2, L.z);
+        L.lon = clamp(liveXToLon(liveLonToX(L.drag.lon) - dx / world), -179.99, 179.99);
+        L.lat = clamp(liveYToLat(liveLatToY(L.drag.lat) - dy / world), -84, 84);
+        L.moved = true; L.core = false;
+      }
+    }
+  }
+  _liveUp(e) {
+    const L = this.live; if (!L) return;
+    L.pointers.delete(e.pointerId);
+    try { this.el.planarCanvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    const rest = [...L.pointers.entries()];
+    if (!rest.length) { L.drag = null; L.pinch = null; }
+    else if (rest.length === 1) {
+      const [id, p] = rest[0];
+      L.pinch = null; L.drag = { id, sx: p.x, sy: p.y, lon: L.lon, lat: L.lat };
+    } else {
+      const a = rest[0][1], b = rest[1][1];
+      L.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, z0: L.z, lon: L.lon, lat: L.lat };
+      L.drag = null;
+    }
+  }
+  _liveDbl(e) {
+    if (!this._liveReady() || !this._liveInPlate(e)) return;
+    e.preventDefault();
+    this._liveZoomAt(this.live.z + 0.85, e.clientX, e.clientY);
+  }
+  liveKey(k) {
+    if (!this._liveReady()) return false;
+    if (k === '+' || k === '=') { this._liveZoomStep(0.9); return true; }
+    if (k === '-' || k === '_') { this._liveZoomStep(-0.9); return true; }
+    if (k === '0') { this._liveReset(); return true; }
+    return false;
+  }
+  _drawLivePlanar(ctx, t, info, dpr) {
+    const L = this.live; if (!L) return false;
+    const { mobile, cx, cy, halfW, halfH, x0, y0, w, h } = info;
+    const TAU = Math.PI * 2;
+    const target = this.target;
+    const inU = this._canPlanar();
+    const world = 256 * Math.pow(2, L.z);
+    const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
+    const sx = (lon) => cx + (liveLonToX(lon) - cX) * world;
+    const sy = (lat) => cy + (liveLatToY(lat) - cY) * world;
+    const tz = Math.min(19, Math.max(2, Math.ceil(L.z + Math.log2(dpr) - 0.001)));
+    const n = Math.pow(2, tz), tilePx = world / n;
+    const tx0 = Math.max(0, Math.floor((cX + (x0 - cx) / world) * n));
+    const tx1 = Math.min(n - 1, Math.floor((cX + (x0 + w - cx) / world) * n));
+    const ty0 = Math.max(0, Math.floor((cY + (y0 - cy) / world) * n));
+    const ty1 = Math.min(n - 1, Math.floor((cY + (y0 + h - cy) / world) * n));
+    const tiles = [];
+    let ok = 0, loading = 0, err = 0;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const rec = this._liveTile(tz, tx, ty);
+      tiles.push({ tx, ty, rec });
+      if (rec.status === 'ok') ok++; else if (rec.status === 'loading') loading++; else err++;
+    }
+    L.ok = ok; L.loading = loading; L.err = err;
+    if (ok === 0 && loading === 0 && err >= 5) { L.failed = true; return false; }
+    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.remove('off');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    this._rr(ctx, x0, y0, w, h, 8);
+    ctx.clip();
+
+    // 0) deep amber bed, then live tiles tinted to the same phosphor palette
+    const bg = ctx.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.75);
+    bg.addColorStop(0, 'rgba(40,20,8,1)'); bg.addColorStop(0.58, 'rgba(15,8,3,1)'); bg.addColorStop(1, 'rgba(5,3,1,1)');
+    ctx.fillStyle = bg; ctx.fillRect(x0, y0, w, h);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = 0.98;
+    for (const { tx, ty, rec } of tiles) {
+      if (rec.status !== 'ok') continue;
+      const X = cx + (tx / n - cX) * world, Y = cy + (ty / n - cY) * world;
+      try { ctx.drawImage(rec.tinted || rec.img, X, Y, tilePx + 0.8, tilePx + 0.8); } catch (e) {}
+    }
+    ctx.globalAlpha = 1;
+    const vg = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.22, cx, cy, Math.max(w, h) * 0.74);
+    vg.addColorStop(0, 'rgba(9,5,2,0)'); vg.addColorStop(0.62, 'rgba(9,5,2,.08)'); vg.addColorStop(1, 'rgba(7,4,2,.56)');
+    ctx.fillStyle = vg; ctx.fillRect(x0, y0, w, h);
+    const ft = ctx.createLinearGradient(0, y0, 0, y0 + 52);
+    ft.addColorStop(0, 'rgba(8,4,2,.84)'); ft.addColorStop(1, 'rgba(8,4,2,0)');
+    ctx.fillStyle = ft; ctx.fillRect(x0, y0, w, 52);
+    const fb = ctx.createLinearGradient(0, y0 + h - 52, 0, y0 + h);
+    fb.addColorStop(0, 'rgba(8,4,2,0)'); fb.addColorStop(1, 'rgba(8,4,2,.86)');
+    ctx.fillStyle = fb; ctx.fillRect(x0, y0 + h - 52, w, 52);
+
+    // 1) adaptive graticule
+    const visLonMin = liveXToLon(cX + (x0 - cx) / world), visLonMax = liveXToLon(cX + (x0 + w - cx) / world);
+    const visLatMax = liveYToLat(cY + (y0 - cy) / world), visLatMin = liveYToLat(cY + (y0 + h - cy) / world);
+    const lonStep = liveNiceStep((visLonMax - visLonMin) * 82 / w);
+    const latStep = liveNiceStep((visLatMax - visLatMin) * 76 / h);
+    const dec = (s) => s >= 0.5 ? 1 : s >= 0.08 ? 2 : 3;
+    ctx.lineWidth = 1;
+    for (let k = Math.ceil(visLonMin / lonStep); k * lonStep <= visLonMax; k++) {
+      const lon = k * lonStep, X = sx(lon);
+      if (X < x0 + 0.5 || X > x0 + w - 0.5) continue;
+      ctx.strokeStyle = 'rgba(255,171,86,.115)';
+      ctx.beginPath(); ctx.moveTo(X, y0 + 0.5); ctx.lineTo(X, y0 + h - 0.5); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,196,126,.55)';
+      ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + 5); ctx.moveTo(X, y0 + h - 5); ctx.lineTo(X, y0 + h); ctx.stroke();
+      if (!mobile && X > x0 + 122 && X < x0 + w - 70) {
+        ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = 'rgba(255,198,132,.6)';
+        ctx.fillText(`${Math.abs(lon).toFixed(dec(lonStep))}°${lon >= 0 ? 'E' : 'W'}`, X, y0 + h - 24);
+      }
+    }
+    for (let k = Math.ceil(visLatMin / latStep); k * latStep <= visLatMax; k++) {
+      const lat = k * latStep, Y = sy(lat);
+      if (Y < y0 + 0.5 || Y > y0 + h - 0.5) continue;
+      ctx.strokeStyle = 'rgba(255,171,86,.115)';
+      ctx.beginPath(); ctx.moveTo(x0 + 0.5, Y); ctx.lineTo(x0 + w - 0.5, Y); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,196,126,.55)';
+      ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(x0 + 5, Y); ctx.moveTo(x0 + w - 5, Y); ctx.lineTo(x0 + w, Y); ctx.stroke();
+      if (!mobile && Y > y0 + 58 && Y < y0 + h - 36) {
+        ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = 'rgba(255,198,132,.6)';
+        ctx.fillText(`${Math.abs(lat).toFixed(dec(latStep))}°${lat >= 0 ? 'N' : 'S'}`, x0 + 8, Y - 7);
+      }
+    }
+
+    // 2) the eight administrative divisions (projected live)
+    if (inU) {
+      let targetPath = null;
+      for (const f of URUMQI_FEATURES) {
+        const name = f && f.properties && f.properties.name;
+        const rings = f && f.geometry && f.geometry.coordinates;
+        if (!rings) continue;
+        const isT = !!target.place && target.place.includes(name);
+        const p = new Path2D();
+        for (const poly of rings) for (const ring of poly) {
+          for (let i = 0; i < ring.length; i++) {
+            const X = sx(ring[i][0]), Y = sy(ring[i][1]);
+            if (i === 0) p.moveTo(X, Y); else p.lineTo(X, Y);
+          }
+          p.closePath();
+        }
+        if (isT) targetPath = p;
+        ctx.fillStyle = isT ? 'rgba(255,178,98,.10)' : 'rgba(255,170,90,.035)';
+        ctx.fill(p, 'evenodd');
+        ctx.save();
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = isT ? 1.8 : 1.05;
+        ctx.strokeStyle = isT ? 'rgba(255,214,156,.94)' : 'rgba(255,190,118,.6)';
+        if (isT) { ctx.shadowColor = 'rgba(255,140,48,.9)'; ctx.shadowBlur = 10; }
+        ctx.stroke(p);
+        ctx.restore();
+      }
+      if (targetPath) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,226,172,${(0.32 + 0.3 * (0.5 + 0.5 * Math.sin(t * 2.6))).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.shadowColor = 'rgba(255,140,48,.95)'; ctx.shadowBlur = 12;
+        ctx.stroke(targetPath);
+        ctx.restore();
+      }
+    }
+
+    // vertical scan sweep
+    const ph = (t * 0.25) % 1;
+    const sweepY = y0 + h * ph;
+    const sw = ctx.createLinearGradient(0, sweepY - 34, 0, sweepY);
+    sw.addColorStop(0, 'rgba(255,170,78,0)'); sw.addColorStop(0.72, 'rgba(255,172,80,.085)'); sw.addColorStop(1, 'rgba(255,208,142,.22)');
+    ctx.fillStyle = sw; ctx.fillRect(x0, sweepY - 34, w, 34);
+    ctx.fillStyle = 'rgba(255,222,168,.55)'; ctx.fillRect(x0, sweepY, w, 1);
+
+    // 3) target pulse + bracket at the projected geo point
+    const tp = { x: sx(target.lon), y: sy(target.lat) };
+    const inView = tp.x > x0 + 18 && tp.x < x0 + w - 18 && tp.y > y0 + 58 && tp.y < y0 + h - 40;
+    if (inView) {
+      const pulse = (t * 0.72) % 1;
+      const pr = 34 + pulse * Math.min(halfW, halfH) * 0.3;
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = `rgba(255,206,140,${(0.3 * (1 - pulse)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, pr, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,206,140,${(0.18 * (1 - pulse)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, pr * 0.68, 0, TAU); ctx.stroke();
+      const b = (mobile ? 25 : 33) + 1.5 * Math.sin(t * 2.1);
+      const Lb = mobile ? 8 : 11;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,226,170,.97)'; ctx.lineWidth = mobile ? 1.6 : 2;
+      ctx.shadowColor = 'rgba(255,158,68,.95)'; ctx.shadowBlur = 8;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([ux, uy]) => {
+        const X = tp.x + ux * b, Y = tp.y + uy * b;
+        ctx.beginPath(); ctx.moveTo(X - ux * Lb, Y); ctx.lineTo(X, Y); ctx.lineTo(X, Y - uy * Lb); ctx.stroke();
+      });
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,202,142,.7)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tp.x - b - 9, tp.y); ctx.lineTo(tp.x - b - 2, tp.y);
+      ctx.moveTo(tp.x + b + 2, tp.y); ctx.lineTo(tp.x + b + 9, tp.y);
+      ctx.moveTo(tp.x, tp.y - b - 9); ctx.lineTo(tp.x, tp.y - b - 2);
+      ctx.moveTo(tp.x, tp.y + b + 2); ctx.lineTo(tp.x, tp.y + b + 9);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,230,184,.92)';
+      ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.5, 0, TAU); ctx.fill();
+    }
+
+    // 4) district chips (zoom-out) / compact labels (zoomed in or mobile)
+    const nearFit = L.z <= L.fit + 0.55;
+    if (inU && !mobile && nearFit) {
+      const OFF = {
+        '天山区': [0, 120], '沙依巴克区': [-192, 84], '新市区': [-166, -150], '水磨沟区': [190, -92],
+        '头屯河区': [-272, -30], '达坂城区': [184, 122], '米东区': [172, -178], '乌鲁木齐县': [-156, 146],
+      };
+      const k = Math.min(halfW / 360, 1);
+      const items = URUMQI_DISTRICTS.map((meta) => {
+        const off = OFF[meta.name]; if (!off) return null;
+        const ax = sx(meta.lon), ay = sy(meta.lat);
+        if (ax < x0 + 16 || ax > x0 + w - 16 || ay < y0 + 46 || ay > y0 + h - 34) return null;
+        const enX = cx + off[0] * k, enY = cy + off[1] * k;
+        ctx.font = `600 12px ${PLANAR_CN}`;
+        const cnW = ctx.measureText(meta.name).width;
+        ctx.font = `500 7.2px ${PLANAR_MONO}`;
+        const enW = ctx.measureText(meta.en).width;
+        const bw = Math.max(cnW, enW) + 18, bh = 31;
+        return { meta, ax, ay, lx: enX, ly: enY, bx: enX - bw / 2, by: enY - bh / 2, bw, bh, isT: !!target.place && target.place.includes(meta.name) };
+      }).filter(Boolean);
+      for (const it of items) {
+        const tx = clamp(it.ax, it.bx, it.bx + it.bw), ty = clamp(it.ay, it.by, it.by + it.bh);
+        ctx.strokeStyle = it.isT ? 'rgba(255,206,146,.74)' : 'rgba(255,174,102,.34)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(it.ax, it.ay); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.fillStyle = 'rgba(9,5,2,.64)';
+        ctx.beginPath(); ctx.arc(it.ax, it.ay, 2.6, 0, TAU); ctx.fill();
+        ctx.strokeStyle = it.isT ? 'rgba(255,206,146,.85)' : 'rgba(255,174,102,.5)';
+        ctx.beginPath(); ctx.arc(it.ax, it.ay, 3.4, 0, TAU); ctx.stroke();
+      }
+      for (const it of items) {
+        ctx.fillStyle = it.isT ? 'rgba(48,24,8,.9)' : 'rgba(10,6,3,.82)';
+        ctx.fillRect(it.bx, it.by, it.bw, it.bh);
+        ctx.strokeStyle = it.isT ? 'rgba(255,193,120,.92)' : 'rgba(255,172,98,.38)';
+        ctx.lineWidth = 1; ctx.strokeRect(it.bx + 0.5, it.by + 0.5, it.bw - 1, it.bh - 1);
+        ctx.fillStyle = it.isT ? '#ffc788' : 'rgba(255,176,103,.78)';
+        ctx.fillRect(it.bx, it.by, 2, it.bh);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `600 12px ${PLANAR_CN}`; ctx.fillStyle = it.isT ? '#fff2df' : '#ffe1bd';
+        ctx.fillText(it.meta.name, it.lx, it.by + 11);
+        ctx.font = `500 7.2px ${PLANAR_MONO}`; ctx.fillStyle = it.isT ? 'rgba(255,208,154,.9)' : 'rgba(255,180,116,.62)';
+        ctx.fillText(it.meta.en, it.lx, it.by + 22.5);
+      }
+    } else if (inU && mobile && nearFit) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 8.6px ${PLANAR_CN}`;
+      for (const name of ['达坂城区', '乌鲁木齐县', '米东区']) {
+        const meta = URUMQI_DISTRICTS.find((d) => d.name === name); if (!meta) continue;
+        const X = sx(meta.lon), Y = sy(meta.lat);
+        if (X < x0 + 22 || X > x0 + w - 22 || Y < y0 + 44 || Y > y0 + h - 34) continue;
+        ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(10,5,2,.86)';
+        ctx.strokeText(meta.name, X, Y);
+        ctx.fillStyle = 'rgba(255,222,182,.92)';
+        ctx.fillText(meta.name, X, Y);
+      }
+    } else if (inU && !mobile) {
+      // zoomed into the city: small haloed names at the centroids for orientation
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `600 10px ${PLANAR_CN}`;
+      for (const meta of URUMQI_DISTRICTS) {
+        const X = sx(meta.lon), Y = sy(meta.lat);
+        if (X < x0 + 30 || X > x0 + w - 30 || Y < y0 + 54 || Y > y0 + h - 40) continue;
+        const isT = !!target.place && target.place.includes(meta.name);
+        ctx.lineWidth = 2.8; ctx.strokeStyle = 'rgba(8,4,2,.86)';
+        ctx.strokeText(meta.name, X, Y);
+        ctx.fillStyle = isT ? 'rgba(255,236,204,.96)' : 'rgba(255,210,160,.78)';
+        ctx.fillText(meta.name, X, Y);
+      }
+    }
+    ctx.restore();
+
+    // 5) plate frame + corner brackets
+    ctx.strokeStyle = 'rgba(255,172,92,.46)'; ctx.lineWidth = 1;
+    this._rr(ctx, x0 + 0.5, y0 + 0.5, w - 1, h - 1, 8); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,214,158,.94)'; ctx.lineWidth = 1.8;
+    const Lq = 18;
+    [[x0 + 5, y0 + 5, 1, 1], [x0 + w - 5, y0 + 5, -1, 1], [x0 + 5, y0 + h - 5, 1, -1], [x0 + w - 5, y0 + h - 5, -1, -1]].forEach(([bx, by, ux, uy]) => {
+      ctx.beginPath(); ctx.moveTo(bx + ux * Lq, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by + uy * Lq); ctx.stroke();
+    });
+
+    // 6) headers
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    ctx.font = `600 ${mobile ? 7.4 : 9}px ${PLANAR_MONO}`;
+    ctx.fillStyle = 'rgba(255,198,132,.94)';
+    ctx.fillText(inU ? 'URUMQI · LIVE TILE MAP' : 'LIVE TILE MAP · WGS 84', x0 + 14, y0 + 16);
+    if (!mobile) {
+      ctx.font = `500 10.5px ${PLANAR_CN}`;
+      ctx.fillStyle = 'rgba(255,222,182,.8)';
+      ctx.fillText(inU ? '乌鲁木齐实景地图 · 实时瓦片 · 可缩放' : '实时地图 · 正解墨卡托投影', x0 + 14, y0 + 33);
+    }
+    ctx.textAlign = 'right';
+    ctx.font = `500 ${mobile ? 6.8 : 8.2}px ${PLANAR_MONO}`;
+    ctx.fillStyle = loading ? 'rgba(255,214,166,.94)' : 'rgba(255,190,124,.8)';
+    const rightTag = mobile ? `LIVE // Z${L.z.toFixed(1)}` : `LIVE TILES // Z${L.z.toFixed(2)} · ${loading ? 'LOADING ' + loading : err ? 'RETRY ' + err : 'WGS 84'}`;
+    ctx.fillText(rightTag, x0 + w - 14, y0 + 16);
+
+    // 7) dynamic scale bar
+    const kmPerDegLat = 111.32;
+    const pxPerKm = world * Math.cos(L.lat * Math.PI / 180) / (360 * kmPerDegLat);
+    const maxBar = Math.min(mobile ? 84 : 96, w * 0.17);
+    let km = 0.2;
+    for (const cand of [0.2, 0.5, 1, 2, 5, 10, 20, 30, 50, 100]) if (cand * pxPerKm <= maxBar) km = cand;
+    const barLen = Math.max(12, km * pxPerKm), bx = x0 + 14, by = y0 + h - 27;
+    ctx.strokeStyle = 'rgba(255,198,132,.82)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + barLen, by); ctx.lineTo(bx + barLen, by - 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx + barLen * 0.5, by - 2.6); ctx.lineTo(bx + barLen * 0.5, by); ctx.stroke();
+    ctx.font = `500 ${mobile ? 7 : 8}px ${PLANAR_MONO}`;
+    ctx.fillStyle = 'rgba(255,206,148,.86)';
+    ctx.textAlign = 'left'; ctx.fillText('0', bx, by - 6);
+    ctx.textAlign = 'right'; ctx.fillText(`${km} km`, bx + barLen, by - 6);
+
+    // 8) footer hints + attribution
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `500 ${mobile ? 6.8 : 8}px ${PLANAR_MONO}`;
+    ctx.fillStyle = 'rgba(255,184,112,.7)';
+    ctx.textAlign = 'left';
+    ctx.fillText(mobile ? `GRID ${lonStep}°` : 'DRAG PAN · WHEEL / PINCH ZOOM', x0 + 14, y0 + h - 10);
+    ctx.textAlign = 'center';
+    ctx.font = `500 ${mobile ? 6.2 : 6.6}px ${PLANAR_MONO}`;
+    ctx.fillStyle = 'rgba(255,184,112,.58)';
+    ctx.fillText(mobile ? '© OSM' : 'LIVE MAP © OPENSTREETMAP CONTRIBUTORS', cx, y0 + h - 10);
+    if (!mobile) {
+      ctx.textAlign = 'right'; ctx.font = `500 8px ${PLANAR_MONO}`; ctx.fillStyle = 'rgba(255,190,120,.72)';
+      ctx.fillText(`TGT // ${target.place || ''}`, x0 + w - 14, y0 + h - 10);
+    }
+
+    // 9) first-load veil while the initial 64-ish tiles are still streaming
+    if (ok === 0 && loading > 0) {
+      ctx.fillStyle = 'rgba(8,4,2,.82)';
+      ctx.fillRect(cx - 94, cy - 15, 188, 30);
+      ctx.strokeStyle = 'rgba(255,186,112,.42)'; ctx.lineWidth = 1;
+      ctx.strokeRect(cx - 93.5, cy - 14.5, 187, 29);
+      ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,214,166,.9)';
+      ctx.fillText('FETCHING LIVE TILES · 接入实时地图…', cx, cy + 1);
+    }
+
+    const ctl = this.el && this.el.mapCtl;
+    if (ctl) {
+      const cw = ctl.offsetWidth || (mobile ? 116 : 138);
+      ctl.style.left = `${Math.round(x0 + w - 14 - cw)}px`;
+      ctl.style.top = `${Math.round(y0 + 28)}px`;
+    }
+    return true;
+  }
+  _buildPlanarBase(vw, vh, target, dpr) {
+    const TAU = Math.PI * 2;
+    const mobile = vw <= 760;
+    const cx = this.v.gx;
+    const cy = this.v.gy;
+    const sideLimit = mobile ? 10 : Math.min(360, clamp(vw * 0.247, 270, 360));
+    const halfW = Math.max(120, Math.min(cx - sideLimit, vw - cx - sideLimit, 360));
+    const topLim = mobile ? 62 : 78;
+    const botLim = mobile ? 136 : 78;
+    const halfH = Math.max(140, Math.min(cy - topLim, vh - botLim - cy));
+    const x0 = cx - halfW, y0 = cy - halfH, w = halfW * 2, h = halfH * 2;
+    const lat0 = target.lat, lon0 = target.lon;
+    const cosLat = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
+    const inU = !!URUMQI_FEATURES.length && lat0 > 42.6 && lat0 < 45.2 && lon0 > 86.6 && lon0 < 89.2;
+    let scale;
+    if (inU) {
+      let dx = 0, dy = 0;
+      for (const f of URUMQI_FEATURES) {
+        const rings = f && f.geometry && f.geometry.coordinates;
+        if (!rings) continue;
+        for (const poly of rings) for (const ring of poly) for (const pt of ring) {
+          dx = Math.max(dx, Math.abs(pt[0] - lon0));
+          dy = Math.max(dy, Math.abs(pt[1] - lat0));
+        }
+      }
+      scale = Math.min((halfW - 22) / Math.max(0.001, dx * cosLat), (halfH - 42) / Math.max(0.001, dy));
+    } else {
+      scale = Math.min(halfW, halfH) / 1.9;
+    }
+    scale = Math.max(24, scale);
+    const px = (lon) => cx + (lon - lon0) * cosLat * scale;
+    const py = (lat) => cy - (lat - lat0) * scale;
+    const canvasW = Math.round(vw * dpr);
+    const canvasH = Math.round(vh * dpr);
+    const base = document.createElement('canvas');
+    base.width = canvasW;
+    base.height = canvasH;
+    const g = base.getContext('2d');
+    if (!g) return null;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    g.save();
+    this._rr(g, x0, y0, w, h, 8);
+    g.clip();
+    const bg = g.createRadialGradient(cx, cy, 20, cx, cy, Math.max(w, h) * 0.72);
+    bg.addColorStop(0, 'rgba(64,31,10,0.95)');
+    bg.addColorStop(0.55, 'rgba(24,13,5,0.975)');
+    bg.addColorStop(1, 'rgba(7,4,2,0.985)');
+    g.fillStyle = bg;
+    g.fillRect(x0, y0, w, h);
+
+    // dot-matrix substrate
+    for (let yy = y0 + 12; yy < y0 + h; yy += 26) {
+      for (let xx = x0 + 12; xx < x0 + w; xx += 26) {
+        const major = (Math.round(xx / 26) + Math.round(yy / 26)) % 3 === 0;
+        g.fillStyle = major ? 'rgba(255,186,110,.22)' : 'rgba(255,166,88,.08)';
+        g.fillRect(xx, yy, major ? 1.5 : 1.1, major ? 1.5 : 1.1);
+      }
+    }
+
+    // Real street / water / settlement fabric: OSM z10 tiles, recoloured amber,
+    // re-projected per tile from Web Mercator into this local equirectangular plate.
+    if (inU && PLANAR_TILES.ready && PLANAR_TILES.img && PLANAR_TILES.img.naturalWidth) {
+      const ti = PLANAR_TILES;
+      const n = Math.pow(2, ti.z);
+      const cols = ti.x1 - ti.x0 + 1, rows = ti.y1 - ti.y0 + 1;
+      const sw = ti.img.naturalWidth / cols, sh = ti.img.naturalHeight / rows;
+      const latOfTile = (yy) => Math.atan(Math.sinh(Math.PI * (1 - 2 * yy / n))) * 180 / Math.PI;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = 'high';
+      for (let ty = ti.y0; ty <= ti.y1; ty++) {
+        const latN = latOfTile(ty), latS = latOfTile(ty + 1);
+        const top = py(latN), bot = py(latS);
+        if (bot < y0 || top > y0 + h) continue;
+        for (let tx = ti.x0; tx <= ti.x1; tx++) {
+          const lonW = tx / n * 360 - 180, lonE = (tx + 1) / n * 360 - 180;
+          const left = px(lonW), right = px(lonE);
+          if (right < x0 || left > x0 + w) continue;
+          g.drawImage(ti.img, (tx - ti.x0) * sw, (ty - ti.y0) * sh, sw, sh, left - 0.4, top - 0.4, right - left + 0.8, bot - top + 0.8);
+        }
+      }
+      // edge fall-off so the district vectors and callouts stay dominant
+      const vg = g.createRadialGradient(cx, cy, Math.min(w, h) * 0.16, cx, cy, Math.max(w, h) * 0.74);
+      vg.addColorStop(0, 'rgba(14,7,2,0)');
+      vg.addColorStop(0.62, 'rgba(14,7,2,.12)');
+      vg.addColorStop(1, 'rgba(8,4,2,.66)');
+      g.fillStyle = vg;
+      g.fillRect(x0, y0, w, h);
+    }
+
+    // local equirectangular graticule
+    const step = scale >= 150 ? 0.25 : scale >= 75 ? 0.5 : 1;
+    const lonA = lon0 - (cx - x0) / (cosLat * scale);
+    const lonB = lon0 + (cx + halfW - cx) / (cosLat * scale);
+    const latA = lat0 + (cy - (cy + halfH)) / scale;
+    const latB = lat0 + (cy - (cy - halfH)) / scale;
+    g.lineWidth = 1;
+    g.font = `500 8px ${PLANAR_MONO}`;
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    let lonIdx = 0;
+    for (let lon = Math.ceil(lonA / step) * step; lon <= lonB + 1e-9; lon += step) {
+      const X = px(lon);
+      if (X < x0 + 0.5 || X > x0 + w - 0.5) continue;
+      g.strokeStyle = 'rgba(255,171,86,.17)';
+      g.beginPath();
+      g.moveTo(X, y0 + 0.5);
+      g.lineTo(X, y0 + h - 0.5);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,190,115,.52)';
+      g.beginPath();
+      g.moveTo(X, y0); g.lineTo(X, y0 + 5);
+      g.moveTo(X, y0 + h - 5); g.lineTo(X, y0 + h);
+      g.stroke();
+      if (!mobile && X > x0 + 92 && X < x0 + w - 92 && (step * cosLat * scale >= 58 || lonIdx % 2 === 0)) {
+        g.fillStyle = 'rgba(255,198,132,.55)';
+        g.textAlign = 'center';
+        g.fillText(`${lon.toFixed(2)}°E`, X, y0 + h - 27);
+      }
+      lonIdx++;
+    }
+    let latIdx = 0;
+    for (let lat = Math.ceil(latA / step) * step; lat <= latB + 1e-9; lat += step) {
+      const Y = py(lat);
+      if (Y < y0 + 0.5 || Y > y0 + h - 0.5) continue;
+      g.strokeStyle = 'rgba(255,171,86,.17)';
+      g.beginPath();
+      g.moveTo(x0 + 0.5, Y);
+      g.lineTo(x0 + w - 0.5, Y);
+      g.stroke();
+      g.strokeStyle = 'rgba(255,190,115,.52)';
+      g.beginPath();
+      g.moveTo(x0, Y); g.lineTo(x0 + 5, Y);
+      g.moveTo(x0 + w - 5, Y); g.lineTo(x0 + w, Y);
+      g.stroke();
+      if (!mobile && Y > y0 + 44 && Y < y0 + h - 30 && (step * scale >= 60 || latIdx % 2 === 0)) {
+        g.fillStyle = 'rgba(255,198,132,.55)';
+        g.textAlign = 'left';
+        g.fillText(`${Math.abs(lat).toFixed(2)}°${lat >= 0 ? 'N' : 'S'}`, x0 + 8, Y - 6);
+      }
+      latIdx++;
+    }
+
+    // Urban-core street-detail inset (z11 basemap, wider than the main plate).
+    // Sits in the empty north-west corner of the plate so it never crowds the
+    // district callouts; shown on desktop only.
+    if (inU && !mobile) {
+      const src = PLANAR_CORE.ready ? PLANAR_CORE : (PLANAR_TILES.ready ? PLANAR_TILES : null);
+      if (src && src.img && src.img.naturalWidth) {
+        const iw = 142, ih = 116, ix = x0 + 16, iy = y0 + 48;
+        const kI = 2.0, latC = 43.812, lonC = 87.60;
+        const bx = px(lonC), by = py(latC);
+        const tn = Math.pow(2, src.z);
+        const tcols = src.x1 - src.x0 + 1, trows = src.y1 - src.y0 + 1;
+        const tsw = src.img.naturalWidth / tcols, tsh = src.img.naturalHeight / trows;
+        const latOfTile = (yy) => Math.atan(Math.sinh(Math.PI * (1 - 2 * yy / tn))) * 180 / Math.PI;
+        g.save();
+        g.beginPath();
+        g.rect(ix, iy, iw, ih);
+        g.clip();
+        g.fillStyle = 'rgba(9,5,2,.94)';
+        g.fillRect(ix, iy, iw, ih);
+        g.imageSmoothingEnabled = true;
+        g.imageSmoothingQuality = 'high';
+        for (let ty = src.y0; ty <= src.y1; ty++) {
+          const latN = latOfTile(ty), latS = latOfTile(ty + 1);
+          const top = iy + ih / 2 + (py(latN) - by) * kI;
+          const bot = iy + ih / 2 + (py(latS) - by) * kI;
+          if (bot < iy || top > iy + ih) continue;
+          for (let tx = src.x0; tx <= src.x1; tx++) {
+            const lonW = tx / tn * 360 - 180, lonE = (tx + 1) / tn * 360 - 180;
+            const left = ix + iw / 2 + (px(lonW) - bx) * kI;
+            const right = ix + iw / 2 + (px(lonE) - bx) * kI;
+            if (right < ix || left > ix + iw) continue;
+            g.drawImage(src.img, (tx - src.x0) * tsw, (ty - src.y0) * tsh, tsw, tsh, left - 0.35, top - 0.35, right - left + 0.7, bot - top + 0.7);
+          }
+        }
+        // inset centre reticle
+        const icx = ix + iw / 2, icy = iy + ih / 2 + 6;
+        g.strokeStyle = 'rgba(255,222,168,.72)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(icx - 9, icy); g.lineTo(icx - 3, icy);
+        g.moveTo(icx + 3, icy); g.lineTo(icx + 9, icy);
+        g.moveTo(icx, icy - 9); g.lineTo(icx, icy - 3);
+        g.moveTo(icx, icy + 3); g.lineTo(icx, icy + 9);
+        g.stroke();
+        g.restore();
+        // caption strip + frame
+        g.fillStyle = 'rgba(10,5,2,.82)';
+        g.fillRect(ix, iy, iw, 13);
+        g.textAlign = 'left';
+        g.textBaseline = 'middle';
+        g.font = `600 6.6px ${PLANAR_MONO}`;
+        g.fillStyle = 'rgba(255,208,152,.86)';
+        g.fillText('URUMQI CORE · STREET DETAIL ×2.0', ix + 6, iy + 7);
+        g.strokeStyle = 'rgba(255,188,118,.58)';
+        g.lineWidth = 1;
+        g.strokeRect(ix + 0.5, iy + 0.5, iw - 1, ih - 1);
+        g.fillStyle = 'rgba(255,214,160,.92)';
+        [[ix, iy, 1, 1], [ix + iw, iy, -1, 1], [ix, iy + ih, 1, -1], [ix + iw, iy + ih, -1, -1]].forEach(([bx2, by2, sx2, sy2]) => {
+          g.beginPath();
+          g.moveTo(bx2 + sx2 * 9, by2); g.lineTo(bx2, by2); g.lineTo(bx2, by2 + sy2 * 9);
+          g.stroke();
+        });
+      }
+    }
+
+    // Urumqi district geometry — fills first, borders above
+    let targetPath = null;
+    const paths = [];
+    if (inU) {
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      for (let fi = 0; fi < URUMQI_FEATURES.length; fi++) {
+        const f = URUMQI_FEATURES[fi];
+        if (!f || !f.geometry || !f.geometry.coordinates) continue;
+        const name = f.properties && f.properties.name || '';
+        const meta = URUMQI_DISTRICTS.find((d) => d.name === name);
+        const path = new Path2D();
+        for (const poly of f.geometry.coordinates) {
+          for (const ring of poly) {
+            ring.forEach((pt, ri) => {
+              const X = px(pt[0]);
+              const Y = py(pt[1]);
+              if (ri === 0) path.moveTo(X, Y);
+              else path.lineTo(X, Y);
+            });
+            path.closePath();
+          }
+        }
+        const isT = !!target.place && target.place.includes(name);
+        g.fillStyle = isT ? 'rgba(255,150,64,.22)' : (fi % 2 ? 'rgba(255,158,74,.075)' : 'rgba(255,146,62,.045)');
+        g.fill(path, 'evenodd');
+        if (isT) targetPath = path;
+        paths.push({ name, meta, path, isT });
+      }
+      for (const p of paths) {
+        if (p.isT) continue;
+        g.strokeStyle = 'rgba(255,177,102,.72)';
+        g.lineWidth = 1.05;
+        g.stroke(p.path);
+      }
+      if (targetPath) {
+        g.save();
+        g.shadowColor = 'rgba(255,138,52,.9)';
+        g.shadowBlur = 11;
+        g.strokeStyle = 'rgba(255,211,150,.95)';
+        g.lineWidth = 1.35;
+        g.stroke(targetPath);
+        g.restore();
+      }
+    }
+
+    // header & footer tags inside the plate
+    const tagTop = y0 + 16;
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.font = `600 ${mobile ? 7.5 : 9}px ${PLANAR_MONO}`;
+    g.fillStyle = 'rgba(255,190,120,.88)';
+    g.fillText(inU ? 'URUMQI · 8 DISTRICTS' : 'LOCAL GRID · WGS 84', x0 + 14, tagTop);
+    if (!mobile) {
+      g.font = `500 11px ${PLANAR_CN}`;
+      g.fillStyle = 'rgba(255,222,180,.78)';
+      g.fillText(inU ? '乌鲁木齐行政区划 · 局部平面投影' : '局部平面投影 · 正解格网', x0 + 14, tagTop + 17);
+    }
+    g.textAlign = 'right';
+    g.font = `500 ${mobile ? 7 : 8.2}px ${PLANAR_MONO}`;
+    g.fillStyle = 'rgba(255,190,120,.74)';
+    g.fillText(mobile ? 'PLANE // 2D' : 'LOCAL PLANE // 2D · WGS 84', x0 + w - 14, tagTop);
+
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    g.font = `500 ${mobile ? 7 : 8.2}px ${PLANAR_MONO}`;
+    g.fillStyle = 'rgba(255,178,106,.6)';
+    g.fillText(mobile ? 'GRID 0.25°' : `GRID ${step}° · TRUE NORTH ↑`, x0 + 14, y0 + h - 11);
+    if (!mobile) {
+      g.textAlign = 'right';
+      g.fillStyle = 'rgba(255,198,132,.75)';
+      g.fillText(`TGT // ${target.place || '—'}`, x0 + w - 14, y0 + h - 11);
+      g.textAlign = 'center';
+      g.font = `500 6.4px ${PLANAR_MONO}`;
+      g.fillStyle = 'rgba(255,188,128,.48)';
+      g.fillText('BASE MAP © OPENSTREETMAP CONTRIBUTORS', cx, y0 + h - 11);
+    } else {
+      g.textAlign = 'right';
+      g.font = `500 6px ${PLANAR_MONO}`;
+      g.fillStyle = 'rgba(255,188,128,.5)';
+      g.fillText('© OSM', x0 + w - 10, y0 + h - 11);
+    }
+
+    // live distance scale (computed from the local projection, desktop only)
+    if (!mobile) {
+      const pkm = scale / 111.32;
+      let km = 5;
+      for (const v of [5, 10, 15, 20, 25, 30, 40, 50, 75, 100]) {
+        if (v * pkm <= Math.min(66, w * 0.12)) km = v;
+      }
+      let len = km * pkm, sx = x0 + 14, sy = y0 + h - 27;
+      g.strokeStyle = 'rgba(255,201,134,.66)';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(sx, sy); g.lineTo(sx + len, sy);
+      g.moveTo(sx, sy - 3); g.lineTo(sx, sy + 3);
+      g.moveTo(sx + len / 2, sy - 2); g.lineTo(sx + len / 2, sy + 2);
+      g.moveTo(sx + len, sy - 3); g.lineTo(sx + len, sy + 3);
+      g.stroke();
+      g.font = `500 6.8px ${PLANAR_MONO}`;
+      g.fillStyle = 'rgba(255,208,152,.74)';
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
+      g.fillText('0', sx, sy - 6);
+      g.textAlign = 'center';
+      g.fillText(`${km} km`, sx + len, sy - 6);
+    }
+
+    // district name callouts (desktop) — leader lines behind the chips
+    if (inU && !mobile) {
+      const OFF = {
+        '天山区': [0, 120], '沙依巴克区': [-192, 84], '新市区': [-166, -150], '水磨沟区': [190, -92],
+        '头屯河区': [-272, -30], '达坂城区': [184, 122], '米东区': [172, -178], '乌鲁木齐县': [-156, 146],
+      };
+      const k = Math.min(halfW / 360, 1);
+      const items = URUMQI_DISTRICTS.map((meta) => {
+        const off = OFF[meta.name];
+        if (!off) return null;
+        const enX = cx + off[0] * k, enY = cy + off[1] * k;
+        g.font = `600 12px ${PLANAR_CN}`;
+        const cnW = g.measureText(meta.name).width;
+        g.font = `500 7.2px ${PLANAR_MONO}`;
+        const enW = g.measureText(meta.en).width;
+        const bw = Math.max(cnW, enW) + 18, bh = 31;
+        const bx = enX - bw / 2, by = enY - bh / 2;
+        return { meta, ax: px(meta.lon), ay: py(meta.lat), lx: enX, ly: enY, bx, by, bw, bh, isT: !!target.place && target.place.includes(meta.name) };
+      }).filter(Boolean);
+      for (const it of items) {
+        const tx = clamp(it.ax, it.bx, it.bx + it.bw);
+        const ty = clamp(it.ay, it.by, it.by + it.bh);
+        g.strokeStyle = it.isT ? 'rgba(255,206,146,.72)' : 'rgba(255,174,102,.32)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(it.ax, it.ay);
+        g.lineTo(tx, ty);
+        g.stroke();
+      }
+      for (const it of items) {
+        g.fillStyle = it.isT ? 'rgba(48,24,8,.93)' : 'rgba(12,7,3,.84)';
+        g.fillRect(it.bx, it.by, it.bw, it.bh);
+        g.strokeStyle = it.isT ? 'rgba(255,193,120,.9)' : 'rgba(255,172,98,.36)';
+        g.lineWidth = 1;
+        g.strokeRect(it.bx + 0.5, it.by + 0.5, it.bw - 1, it.bh - 1);
+        g.fillStyle = it.isT ? '#ffc788' : 'rgba(255,176,103,.78)';
+        g.fillRect(it.bx, it.by, 2, it.bh);
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.font = `600 12px ${PLANAR_CN}`;
+        g.fillStyle = it.isT ? '#fff2df' : '#ffe1bd';
+        g.fillText(it.meta.name, it.lx, it.by + 11);
+        g.font = `500 7.2px ${PLANAR_MONO}`;
+        g.fillStyle = it.isT ? 'rgba(255,208,154,.9)' : 'rgba(255,180,116,.62)';
+        g.fillText(it.meta.en, it.lx, it.by + 22.5);
+      }
+    } else if (inU && mobile) {
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `600 8.6px ${PLANAR_CN}`;
+      for (const name of ['达坂城区', '乌鲁木齐县', '米东区']) {
+        const meta = URUMQI_DISTRICTS.find((d) => d.name === name);
+        if (!meta) continue;
+        const X = px(meta.lon), Y = py(meta.lat);
+        g.lineWidth = 2.6;
+        g.strokeStyle = 'rgba(12,7,3,.82)';
+        g.strokeText(meta.name, X, Y);
+        g.fillStyle = 'rgba(255,222,182,.9)';
+        g.fillText(meta.name, X, Y);
+      }
+    }
+    g.restore();
+
+    // plate frame + corner brackets
+    g.strokeStyle = 'rgba(255,172,92,.42)';
+    g.lineWidth = 1;
+    this._rr(g, x0 + 0.5, y0 + 0.5, w - 1, h - 1, 8);
+    g.stroke();
+    g.strokeStyle = 'rgba(255,212,154,.92)';
+    g.lineWidth = 1.8;
+    const L = 18;
+    [[x0 + 5, y0 + 5, 1, 1], [x0 + w - 5, y0 + 5, -1, 1], [x0 + 5, y0 + h - 5, 1, -1], [x0 + w - 5, y0 + h - 5, -1, -1]].forEach(([bx, by, sx, sy]) => {
+      g.beginPath();
+      g.moveTo(bx + sx * L, by);
+      g.lineTo(bx, by);
+      g.lineTo(bx, by + sy * L);
+      g.stroke();
+    });
+    return {
+      base,
+      canvasW,
+      canvasH,
+      info: { vw, vh, dpr, mobile, cx, cy, halfW, halfH, x0, y0, w, h, scale, cosLat, lat0, lon0, inU, targetPath, place: target.place || '' },
+    };
+  }
+  _drawPlanar(t) {
+    const canvas = this.el && this.el.planarCanvas;
+    if (!canvas || !this.v) return;
+    const vw = this.v.vw, vh = this.v.vh;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const target = this.target;
+    const originKey = `${target.lat.toFixed(4)},${target.lon.toFixed(4)}`;
+    if (this.locked && this._canPlanar() && (!this.live || this.live.originKey !== originKey)) this._liveStart();
+    const key = `${vw}|${vh}|${dpr}|${target.lat.toFixed(4)}|${target.lon.toFixed(4)}|${target.place || ''}|${URUMQI_FEATURES.length}|${PLANAR_TILES.ver}|${PLANAR_CORE.ver}|${Math.round(this.v.gx)}|${Math.round(this.v.gy)}`;
+    if (key !== this._planarKey || !this._planarBase || !this._planarInfo) {
+      const built = this._buildPlanarBase(vw, vh, target, dpr);
+      if (!built) return;
+      this._planarBase = built.base;
+      this._planarInfo = built.info;
+      this._planarKey = key;
+      canvas.width = built.canvasW;
+      canvas.height = built.canvasH;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const info = this._planarInfo;
+    const TAU = Math.PI * 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (this.live && !this.live.failed) {
+      if (this._drawLivePlanar(ctx, t, info, dpr)) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.add('off');
+    ctx.drawImage(this._planarBase, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    this._rr(ctx, info.x0, info.y0, info.w, info.h, 8);
+    ctx.clip();
+
+    // vertical scan sweep across the flat plate
+    const ph = (t * 0.26) % 1;
+    const sy = info.y0 + info.h * ph;
+    const sweep = ctx.createLinearGradient(0, sy - 34, 0, sy);
+    sweep.addColorStop(0, 'rgba(255,170,78,0)');
+    sweep.addColorStop(0.72, 'rgba(255,172,80,.085)');
+    sweep.addColorStop(1, 'rgba(255,204,136,.25)');
+    ctx.fillStyle = sweep;
+    ctx.fillRect(info.x0, sy - 34, info.w, 34);
+    ctx.fillStyle = 'rgba(255,222,168,.62)';
+    ctx.fillRect(info.x0, sy, info.w, 1);
+
+    // target pulse rings
+    const pulse = (t * 0.72) % 1;
+    const pr = 36 + pulse * Math.min(info.halfW, info.halfH) * 0.55;
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = `rgba(255,198,128,${(0.38 * (1 - pulse)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(info.cx, info.cy, pr, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255,198,128,${(0.22 * (1 - pulse)).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(info.cx, info.cy, pr * 0.7, 0, TAU);
+    ctx.stroke();
+    if (info.targetPath) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255,216,154,${(0.3 + 0.26 * (0.5 + 0.5 * Math.sin(t * 2.6))).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = 'rgba(255,140,48,.9)';
+      ctx.shadowBlur = 10;
+      ctx.stroke(info.targetPath);
+      ctx.restore();
+    }
+    // center reticle bracket
+    const b = 35 + 1.6 * Math.sin(t * 2.1);
+    const L = 11;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,222,164,.95)';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = 'rgba(255,158,68,.9)';
+    ctx.shadowBlur = 8;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, syy]) => {
+      const X = info.cx + sx * b, Y = info.cy + syy * b;
+      ctx.beginPath();
+      ctx.moveTo(X - sx * L, Y);
+      ctx.lineTo(X, Y);
+      ctx.lineTo(X, Y - syy * L);
+      ctx.stroke();
+    });
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,202,142,.64)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(info.cx - b - 9, info.cy); ctx.lineTo(info.cx - b - 2, info.cy);
+    ctx.moveTo(info.cx + b + 2, info.cy); ctx.lineTo(info.cx + b + 9, info.cy);
+    ctx.moveTo(info.cx, info.cy - b - 9); ctx.lineTo(info.cx, info.cy - b - 2);
+    ctx.moveTo(info.cx, info.cy + b + 2); ctx.lineTo(info.cx, info.cy + b + 9);
+    ctx.stroke();
+    ctx.restore();
   }
   _wave(t, amp) {
     const n = 64;
@@ -2731,12 +3913,13 @@ class SignalCapture {
     this.el.pct.textContent = pctText;
     const tText = `T+${t.toFixed(1).padStart(4, '0')}`;
     this.el.elapsed.textContent = tText;
-    this.el.mMeta.textContent = `${tText} · ${pctText}`;
     const sec = Math.floor(t);
     if (sec !== this._lastSec) {
       this._lastSec = sec;
-      this.el.clock.textContent = new Date().toISOString().slice(11, 19);
+      this.utcText = new Date().toISOString().slice(11, 19);
+      this.el.clock.textContent = this.utcText;
     }
+    this.el.mMeta.textContent = `UTC ${this.utcText || '--:--:--'} · ${tText}`;
     let val;
     if (this.locked) val = this.target.finalRange;
     else {
@@ -2781,6 +3964,7 @@ class SignalCapture {
     if (this.el.rotA) this.el.rotA.setAttribute('transform', `rotate(${(t * 5.2) % 360} ${this.v.gx.toFixed(1)} ${this.v.gy.toFixed(1)})`);
     if (this.el.rotB) this.el.rotB.setAttribute('transform', `rotate(${(-t * 8.4) % 360} ${this.v.gx.toFixed(1)} ${this.v.gy.toFixed(1)})`);
     this._placeBracket(t);
+    if (this.root.classList.contains('planar')) this._drawPlanar(t);
     if ((this.phase === 'scan' || this.phase === 'detect') && t - this.lastPing > 0.95) {
       this.lastPing = t;
       sfx.captureCue('tick');
@@ -2791,10 +3975,13 @@ class SignalCapture {
     const t = Math.max(0, (performance.now() - this.startedAt) / 1000);
     const p = t < 1.15 ? 'boot' : t < 3.05 ? 'scan' : t < CAP_LOCK_AT ? 'detect' : t < CAP_HANDOFF_AT ? 'lock' : 'handoff';
     if (p !== this.phase) this._setPhase(p);
+    const wantPlanar = this.locked && this._canPlanar();
+    if (wantPlanar !== this.root.classList.contains('planar')) this.root.classList.toggle('planar', wantPlanar);
     this._tickUI(t);
   }
 }
 const signalCapture = new SignalCapture();
+window.__signalCapture = signalCapture;
 
 function bindUI() {
   bindSearch();
@@ -2830,6 +4017,7 @@ function bindUI() {
     if (signalCapture.active) {
       if (e.key === 'Escape') { e.preventDefault(); signalCapture.exit(); }
       else if (e.key === 'l' || e.key === 'L' || e.key === 'r' || e.key === 'R') { e.preventDefault(); signalCapture.replay(); }
+      else if (signalCapture.liveKey(e.key)) { e.preventDefault(); }
       return;
     }
     if ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -3402,17 +4590,31 @@ function updateCameraForZoom(dt) {
     const k = state.zoom > 1
       ? (0.86 + 0.16 * Math.min(state.zoom, 1.6)) / (1 + (state.zoom - 1) * 0.55)
       : 0.86 + 0.16 * state.zoom;
-    holoDetail.landMat.size = holoDetail.landSize * k;
-    if (holoDetail.lightMat) holoDetail.lightMat.size = holoDetail.lightSize * k;
+    // From 2.4x upward the original GLB dot meshes step aside and these fine
+    // round grains take over. Let them grow with the zoom so the hologram stays
+    // legible at 3x–4x instead of thinning out into invisible points.
+    const grain = 1 + 5.5 * smoothstep((state.zoom - 2.35) / 1.15);
+    holoDetail.landMat.size = holoDetail.landSize * k * grain;
+    if (holoDetail.lightMat) holoDetail.lightMat.size = holoDetail.lightSize * k * grain;
+    holoDetail.landMat.opacity = 0.95 + 0.05 * smoothstep((state.zoom - 2.0) / 0.8);
+    if (holoDetail.lightMat) holoDetail.lightMat.opacity = 0.9 + 0.1 * smoothstep((state.zoom - 2.0) / 0.8);
   }
   // The original GLB land/city dots are meshes and grow with the globe. Tame
   // their bloom and emission as we pull in, so close-ups stay crisp instead of
   // blowing out into glowing tiles.
   const zt = clamp((state.zoom - 1) / (ZOOM_MAX - 1), 0, 1);
+  const dotsFade = 1 - smoothstep((state.zoom - 2.15) / 0.85);
   if (state.theme === 'tech' && materialRefs && materialRefs.M_DotCyan) {
-    materialRefs.M_DotCyan.emissiveIntensity = 1.7 * (1 - 0.68 * zt);
+    materialRefs.M_DotCyan.emissiveIntensity = 1.7 * (1 - 0.52 * zt) * dotsFade;
+    materialRefs.M_DotCyan.transparent = true;
+    materialRefs.M_DotCyan.opacity = dotsFade;
+    if (materialRefs.M_DotAmber) {
+      materialRefs.M_DotAmber.transparent = true;
+      materialRefs.M_DotAmber.opacity = dotsFade;
+    }
+    if (earthDetailObjs.dots) earthDetailObjs.dots.forEach((o) => { o.visible = dotsFade > 0.012; });
     if (bloomPass) {
-      bloomPass.strength = 0.30 - 0.06 * zt;
+      bloomPass.strength = 0.30 - 0.04 * zt;
       bloomPass.radius = 0.46 - 0.08 * zt;
       bloomPass.threshold = 0.82 + 0.04 * zt;
     }
@@ -3452,8 +4654,9 @@ function animate(ms) {
   // subtle life: orbiting gyros, breathing emitters, twinkling cities
   if (gyroA) gyroA.pivot.rotation.z = gyroA.phase + t * gyroA.rate;
   if (gyroB) gyroB.pivot.rotation.z = gyroB.phase + t * gyroB.rate;
-  const zoomLightDim = state.theme === 'tech' ? 1 - 0.65 * clamp((state.zoom - 1) / (ZOOM_MAX - 1), 0, 1) : 1;
-  if (materialRefs.M_DotAmber) materialRefs.M_DotAmber.emissiveIntensity = pulseRefs.dotAmber * zoomLightDim * (1 + Math.sin(t * 1.45) * 0.1);
+  const zoomLightDim = state.theme === 'tech' ? 1 - 0.25 * clamp((state.zoom - 1) / (ZOOM_MAX - 1), 0, 1) : 1;
+  const amberFade = state.theme === 'tech' ? 1 - smoothstep((state.zoom - 2.15) / 0.85) : 1;
+  if (materialRefs.M_DotAmber) materialRefs.M_DotAmber.emissiveIntensity = pulseRefs.dotAmber * zoomLightDim * amberFade * (1 + Math.sin(t * 1.45) * 0.1);
   if (materialRefs.M_Lens) materialRefs.M_Lens.emissiveIntensity = pulseRefs.lens * (1 + Math.sin(t * 1.8) * 0.1);
   if (materialRefs.M_AmberGlow) materialRefs.M_AmberGlow.emissiveIntensity = pulseRefs.amberGlow * (1 + Math.sin(t * 1.15 + 1.0) * 0.09);
   if (atmosphere) atmosphere.material.uniforms.uIntensity.value = pulseRefs.atmo + Math.sin(t * 0.6) * 0.035;
@@ -3615,13 +4818,16 @@ async function boot() {
     const texBase = './assets/tex/';
     // Country polygons are only needed for reverse lookup/search additions:
     // fetch them alongside the critical assets but do not hold the globe behind them.
-    const geoTask = fetch('./assets/geo/countries.geojson')
-      .then((res) => {
+    const geoTask = Promise.all([
+      fetch('./assets/geo/countries.geojson'),
+      fetch('./assets/geo/urumqi-districts.json').catch(() => null),
+    ])
+      .then(async ([res, uq]) => {
         if (!res.ok) throw new Error('country geometry unavailable');
-        return res.json();
-      })
-      .then((payload) => {
-        decodeCountryGeo(payload);
+        decodeCountryGeo(await res.json());
+        if (uq && uq.ok) {
+          try { decodeUrumqiGeo(await uq.json()); } catch (err) { URUMQI_FEATURES = []; }
+        }
         buildSearchIndex();
         refreshPickGeoLabels();
         if (searchOpen) refreshSearch(dom.searchInput.value, true);
@@ -3663,6 +4869,9 @@ async function boot() {
       requestAnimationFrame(animate);
     });
     setTimeout(() => dom.loader.classList.add('done'), 480);
+    // Prefetch the detailed plane basemap in the background (never blocks boot).
+    loadPlanarBasemap();
+    setTimeout(loadPlanarCore, 900);
     // expose a tiny read-only probe for automated QA
     window.__holoEarth = {
       state,

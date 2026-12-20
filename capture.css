@@ -93,6 +93,19 @@ body.capture-on #stage { box-shadow: none !important; }
     repeating-linear-gradient(0deg, rgba(var(--t), .035) 0 1px, transparent 1px 58px),
     repeating-linear-gradient(90deg, rgba(var(--t), .035) 0 1px, transparent 1px 58px);
 }
+#capture .sg-planar {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  opacity: 0; pointer-events: none;
+  transition: opacity .62s ease;
+}
+#capture.planar .sg-planar { opacity: 1; }
+#capture.planar .sg-planar { pointer-events: auto; cursor: grab; touch-action: none; }
+#capture.planar .sg-planar:active { cursor: grabbing; }
+#capture.planar .sg-lockbox { opacity: 0 !important; }
+#capture.planar .sg-sweep { opacity: .16; }
+#capture.planar .sg-wedge { opacity: .1; }
+#capture.planar .sg-svg { opacity: .5; }
+#capture.planar .sg-vignette { box-shadow: inset 0 0 150px 22px rgba(0, 0, 0, .6); }
 #capture .sg-vignette {
   position: absolute; inset: 0;
   box-shadow: inset 0 0 180px 40px rgba(0, 0, 0, .74);
@@ -285,13 +298,25 @@ body.capture-on #stage { box-shadow: none !important; }
   background: radial-gradient(ellipse at center, rgba(7, 3, 1, .87) 0%, rgba(7, 3, 1, .68) 42%, rgba(7, 3, 1, 0) 76%);
   filter: blur(6px); pointer-events: none;
 }
-#capture.locked .sg-lock { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#capture.locked .sg-lock { animation: sgLockBrief 2s cubic-bezier(.16, .9, .24, 1) both; }
+@keyframes sgLockBrief {
+  0%   { opacity: 0; transform: translate(-50%, -50%) scale(.92); }
+  11%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  42%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  78%, 100% { opacity: 0; transform: translate(-50%, -52%) scale(1.01); }
+}
 #capture .sg-lock-kicker { display: inline-block; margin: 0 auto 8px; padding: 3px 12px; border: 1px solid rgba(var(--t-hi), .22); background: rgba(8, 4, 1, .55); font-size: 9px; font-weight: 600; letter-spacing: .26em; color: rgba(var(--t-hi), .92); text-shadow: 0 2px 10px rgba(0, 0, 0, .9); }
 #capture .sg-lock-main { display: flex; align-items: center; justify-content: center; gap: 18px; white-space: nowrap; }
 #capture .sg-lock-zh { font-family: var(--zh); font-weight: 800; font-size: clamp(30px, 3.3vw, 52px); letter-spacing: .09em; color: #fff4e2; text-shadow: 0 0 28px rgba(var(--t), .9), 0 2px 24px rgba(0, 0, 0, .9); }
 #capture .sg-lock-main b { font-family: var(--disp); font-weight: 700; font-size: clamp(31px, 3.5vw, 54px); letter-spacing: .1em; color: #fff7ea; text-shadow: 0 0 26px rgba(var(--t), .95), 0 2px 22px rgba(0, 0, 0, .92); }
 #capture .sg-lock-sub { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; width: fit-content; max-width: 96%; margin: 10px auto 0; padding: 4px 14px; border: 1px solid rgba(var(--t-hi), .16); background: rgba(8, 4, 1, .55); font-family: var(--zh); font-weight: 500; font-size: 11px; letter-spacing: .1em; color: rgba(var(--t-hi), .98); text-shadow: 0 2px 10px rgba(0, 0, 0, .95); }
 #capture .sg-lock-sub i { font-style: normal; opacity: .55; }
+/* 平面锁定时：中央字样只作一次短促的锁定提示，随后让出地图与目标区轮廓 */
+#capture.planar .sg-lock { animation-duration: 1.7s; }
+#capture.planar .sg-lock::before { opacity: .55; }
+#capture.planar .sg-lock-zh { font-size: clamp(26px, 2.3vw, 36px); }
+#capture.planar .sg-lock-main b { font-size: clamp(27px, 2.4vw, 38px); }
+#capture.planar .sg-lock-kicker { margin-bottom: 5px; }
 
 /* ------------------------------------------------------------------ footer progress */
 #capture .sg-foot {
@@ -324,6 +349,23 @@ body.capture-on #stage { box-shadow: none !important; }
 }
 
 /* ------------------------------------------------------------------ mobile sheet */
+#capture .sg-mapctl {
+  display: none; position: absolute; z-index: 10; gap: 4px; pointer-events: auto;
+}
+#capture.planar .sg-mapctl { display: flex; }
+#capture .sg-mapctl.off { display: none !important; }
+#capture .sg-mapbtn {
+  width: 26px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; user-select: none;
+  background: rgba(14, 7, 2, .86); border: 1px solid rgba(var(--t), .52);
+  color: rgba(var(--t-hi), .95); font-family: var(--mono); font-size: 13px; font-weight: 600; line-height: 1;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), inset 0 0 12px rgba(var(--t), .08);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+#capture .sg-mapbtn:hover { background: rgba(var(--t), .2); border-color: rgba(var(--t-hi), .86); color: #fff8ec; }
+#capture .sg-mapbtn:active { background: rgba(var(--t), .36); }
+#capture .sg-mapbtn.wide { width: 30px; font-size: 12px; }
+#capture .sg-mapbtn.tgt { width: auto; padding: 0 7px; font-family: var(--zh); font-size: 9px; letter-spacing: .08em; }
 #capture .sg-mobile { display: none; }
 
 @media (max-width: 760px) {
@@ -392,10 +434,16 @@ body.capture-on #stage { box-shadow: none !important; }
   #capture .sg-lock-zh { font-size: 30px; letter-spacing: .05em; }
   #capture .sg-lock-main b { font-size: 28px; letter-spacing: .05em; }
   #capture .sg-lock-sub { gap: 6px; margin-top: 6px; font-size: 9px; letter-spacing: .06em; }
+  #capture.planar .sg-lock-zh { font-size: 23px; }
+  #capture.planar .sg-lock-main b { font-size: 22px; }
   #capture .sg-lockbox { width: 42px; height: 42px; }
   #capture .sg-lockbox i { width: 11px; height: 11px; border-width: 1.5px; }
   #capture .sg-lockbox b { left: calc(100% + 6px); padding: 2px 4px; font-size: 7px; letter-spacing: .08em; }
   #capture .sg-lockbox.flip b { left: auto; right: calc(100% + 6px); }
+  #capture .sg-mapctl { gap: 3px; }
+  #capture .sg-mapbtn { width: 24px; height: 22px; font-size: 12px; }
+  #capture .sg-mapbtn.wide { width: 26px; }
+  #capture .sg-mapbtn.tgt { font-size: 8px; padding: 0 5px; }
 }
 
 @media (max-width: 1100px) and (min-width: 761px) and (max-height: 600px) {

@@ -350,12 +350,28 @@ body[data-theme="military"][data-lang="zh"] .cap-en { color: rgba(222, 208, 177,
    Topbar centre is now a search box; results float above the globe, theme-aware. */
 .topbar-center { pointer-events: auto; }
 .topbar-right { gap: 5px; }
-.topbar-right .clock { margin-right: 2px; }
 .topbar-right .ghost-btn { padding-left: 8px; padding-right: 8px; }
 .topbar-right .lang-opt { padding: 0 5px; }
 .topbar-right .theme-opt { padding: 0 6px; }
-@media (max-width: 1500px) {
-  .topbar-right .clock { display: none; }
+/* Beijing clock lives in the free space after the brand, so it never collides with the right-hand controls. */
+#hud .brand { flex: 0 1 auto; min-width: 0; }
+#hud .brand .clock { margin-left: 6px; padding-left: 12px; border-left: 1px solid rgba(126, 206, 225, .18); white-space: nowrap; }
+body[data-theme="military"] #hud .brand .clock { border-left-color: rgba(203, 174, 113, .22); }
+body[data-theme="military"] #hud .brand .clock small { color: rgba(196, 178, 135, .52); }
+@media (max-width: 1380px) {
+  #hud .brand-sub, #hud .brand-slash { display: none; }
+  #hud .topbar-center .search-wrap { width: 300px; }
+  #hud .topbar-right { gap: 3px; }
+  #hud .topbar-right .ghost-btn { padding-left: 6px; padding-right: 6px; }
+}
+@media (max-width: 1280px) {
+  #hud .topbar { gap: 8px; }
+  #hud .topbar-center { position: static; transform: none; flex: 0 1 auto; min-width: 0; }
+  #hud .topbar-center .search-wrap { width: clamp(210px, 21vw, 260px); }
+  #hud .brand .clock { margin-left: 2px; padding-left: 9px; }
+  #hud .brand .clock small { display: none; }
+  #hud .topbar-right { margin-left: auto; }
+  #hud .topbar-right .ghost-btn { padding-left: 4px; padding-right: 4px; }
 }
 @media (max-width: 1100px) {
   .topbar-center .search-wrap { width: 286px; }
