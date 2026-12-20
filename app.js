@@ -28,8 +28,8 @@ const BASE_R = 238;            // px per world unit at zoom 1  → Earth 476 px 
 const CENTER_Y = 334;          // screen y of the Earth centre
 const Y_SHIFT = H / 2 - CENTER_Y;
 const ZOOM_MIN = 0.82;
-const ZOOM_MAX = 1.06;
-const ZOOM_STEP = 0.02;
+const ZOOM_MAX = 2.4;
+const ZOOM_STEP = 0.2;
 const HW_SCALE = 0.88;         // fixed frame around the Earth
 const GYRO_SCALE = 0.9;        // orbits, scaled together with the Earth
 const PROJ_SCALE = 0.92;
@@ -689,6 +689,9 @@ function setZoom(value, smooth = true) {
   state.targetZoom = z;
   if (!smooth) state.zoom = z;
   updateZoomUI();
+  // Match the bloom canvas to the magnified view once the zoom settles.
+  clearTimeout(renderResizeTimer);
+  renderResizeTimer = setTimeout(() => applyStageResolution(state.stageScale || 1), 160);
 }
 function syncAxisHUD(now) {
   if (!earthGroup) return;
@@ -1501,7 +1504,7 @@ function bindInput() {
     briefing.ensureAutoStart();
     const unit = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? H : 1);
     const delta = e.deltaY * unit;
-    setZoom(state.targetZoom - delta * 0.00062);
+    setZoom(state.targetZoom * Math.exp(-delta * 0.00075));
   }, { passive: false });
   gl.addEventListener('dblclick', () => resetToHome());
   gl.addEventListener('keydown', (e) => {
@@ -2402,8 +2405,11 @@ function applyStageResolution(scale) {
   // instead of being stretched/blurred by an upscaled 1280×720 canvas.
   // Phones are GPU-constrained: 1.3x gives crisp particles at ~1600×900 without
   // forcing 3-4K canvases through the bloom composer on mobile GPUs.
-  const maxRatio = window.innerWidth <= 760 ? 1.3 : 2;
-  const ratio = clamp(scale * (window.devicePixelRatio || 1), 1, maxRatio);
+  const mobile = window.innerWidth <= 760;
+  const close = clamp((state.targetZoom - 1) / 1.5, 0, 1);
+  const maxRatio = mobile ? 1.3 + 0.4 * close : 2 + 0.6 * close;
+  const zoomBoost = 1 + Math.max(0, state.targetZoom - 1) * 0.55;
+  const ratio = clamp(scale * (window.devicePixelRatio || 1) * zoomBoost, 1, maxRatio);
   const current = composer.getPixelRatio ? composer.getPixelRatio() : renderer.getPixelRatio();
   if (Math.abs(current - ratio) < 0.025) return;
   renderer.setPixelRatio(ratio);
@@ -2846,9 +2852,25 @@ function updateCameraForZoom(dt) {
   camera.updateProjectionMatrix();
   if (earthGroup) earthGroup.scale.setScalar(state.zoom);
   if (holoDetail) {
-    const k = 0.86 + 0.16 * state.zoom;
+    // Keep the grain size close to constant on screen while zooming in, so a
+    // close-up reads as a detailed map instead of a field of giant squares.
+    const k = state.zoom > 1
+      ? (0.86 + 0.16 * Math.min(state.zoom, 1.6)) / (1 + (state.zoom - 1) * 0.55)
+      : 0.86 + 0.16 * state.zoom;
     holoDetail.landMat.size = holoDetail.landSize * k;
     if (holoDetail.lightMat) holoDetail.lightMat.size = holoDetail.lightSize * k;
+  }
+  // The original GLB land/city dots are meshes and grow with the globe. Tame
+  // their bloom and emission as we pull in, so close-ups stay crisp instead of
+  // blowing out into glowing tiles.
+  const zt = clamp((state.zoom - 1) / (ZOOM_MAX - 1), 0, 1);
+  if (state.theme === 'tech' && materialRefs && materialRefs.M_DotCyan) {
+    materialRefs.M_DotCyan.emissiveIntensity = 1.7 * (1 - 0.68 * zt);
+    if (bloomPass) {
+      bloomPass.strength = 0.30 - 0.06 * zt;
+      bloomPass.radius = 0.46 - 0.08 * zt;
+      bloomPass.threshold = 0.82 + 0.04 * zt;
+    }
   }
   if (gyroA) gyroA.pivot.scale.setScalar(GYRO_SCALE * state.zoom);
   if (gyroB) gyroB.pivot.scale.setScalar(GYRO_SCALE * state.zoom);
@@ -2885,7 +2907,8 @@ function animate(ms) {
   // subtle life: orbiting gyros, breathing emitters, twinkling cities
   if (gyroA) gyroA.pivot.rotation.z = gyroA.phase + t * gyroA.rate;
   if (gyroB) gyroB.pivot.rotation.z = gyroB.phase + t * gyroB.rate;
-  if (materialRefs.M_DotAmber) materialRefs.M_DotAmber.emissiveIntensity = pulseRefs.dotAmber * (1 + Math.sin(t * 1.45) * 0.1);
+  const zoomLightDim = state.theme === 'tech' ? 1 - 0.65 * clamp((state.zoom - 1) / (ZOOM_MAX - 1), 0, 1) : 1;
+  if (materialRefs.M_DotAmber) materialRefs.M_DotAmber.emissiveIntensity = pulseRefs.dotAmber * zoomLightDim * (1 + Math.sin(t * 1.45) * 0.1);
   if (materialRefs.M_Lens) materialRefs.M_Lens.emissiveIntensity = pulseRefs.lens * (1 + Math.sin(t * 1.8) * 0.1);
   if (materialRefs.M_AmberGlow) materialRefs.M_AmberGlow.emissiveIntensity = pulseRefs.amberGlow * (1 + Math.sin(t * 1.15 + 1.0) * 0.09);
   if (atmosphere) atmosphere.material.uniforms.uIntensity.value = pulseRefs.atmo + Math.sin(t * 0.6) * 0.035;

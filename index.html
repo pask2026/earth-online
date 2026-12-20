@@ -8,7 +8,7 @@
   <title>地球 ONLINE · 世界地图终端</title>
   <!-- Deployed copy: static base so the browser's preload scanner, stylesheets,
        module graph, textures and audio all resolve through jsDelivr's edge. -->
-  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v40/">
+  <base href="https://gcore.jsdelivr.net/gh/pask2026/earth-online@v41/">
   <link rel="preload" href="./assets/fonts/rajdhani-bold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/fonts/kata-han-black.woff2" as="font" type="font/woff2" crossorigin>
@@ -163,7 +163,7 @@ ONLINE</h1>
         <span class="dock-lead rot-lead">缩放</span>
         <button class="zoom-btn" id="zoomOut" type="button" aria-label="拉远" title="拉远（−）">−</button>
         <div class="zoom-track-wrap">
-          <input id="zoomRange" type="range" min="0.82" max="1.06" step="0.005" value="1" aria-label="缩放比例">
+          <input id="zoomRange" type="range" min="0.82" max="2.4" step="0.01" value="1" aria-label="缩放比例">
         </div>
         <button class="zoom-btn" id="zoomIn" type="button" aria-label="拉近" title="拉近（+）">+</button>
         <span class="zoom-val" id="zoomVal">1.00×</span>
@@ -313,7 +313,7 @@ ONLINE</h1>
   </div>
 </div>
 <noscript><div class="noscript">请启用 JavaScript 以进入地球 ONLINE。</div></noscript>
-  <script type="module" src="./app.js?v=40"></script>
+  <script type="module" src="./app.js?v=41"></script>
   <script type="module" src="./mobile.js?v=3"></script>
 </body>
 </html>
