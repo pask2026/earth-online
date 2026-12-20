@@ -3642,7 +3642,13 @@ class SignalCapture {
     ctx.textAlign = 'left';
     if (mobile) ctx.fillText(`GRID ${lonStep}°`, x0 + 14, y0 + h - 10);
     else if (w >= 430) ctx.fillText('DRAG PAN · WHEEL / PINCH ZOOM', x0 + 14, y0 + h - 10);
-    if (!mobile && w >= 430) {
+    if (mobile) {
+      // OSM attribution stays visible on phones too — tucked between the grid label and the TGT tag.
+      ctx.textAlign = 'center';
+      ctx.font = `500 5.8px ${PLANAR_MONO}`;
+      ctx.fillStyle = 'rgba(255,184,112,.6)';
+      ctx.fillText('© OSM', cx + 6, y0 + h - 10);
+    } else if (w >= 430) {
       ctx.textAlign = 'center';
       ctx.font = `500 6.6px ${PLANAR_MONO}`;
       ctx.fillStyle = 'rgba(255,184,112,.58)';
