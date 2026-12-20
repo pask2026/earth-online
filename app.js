@@ -977,10 +977,6 @@ const BGM_TRACKS = [
 ];
 class Ambience {
   constructor() {
-    this.ctx = null;
-    this.master = null;
-    this.analyser = null;
-    this.source = null;
     this.running = false;
     this.tracks = BGM_TRACKS;
     this.index = 0;
@@ -989,10 +985,21 @@ class Ambience {
     this.audio = new Audio();
     this.audio.preload = 'auto';
     this.audio.loop = false;
-    // Assets can be served from jsDelivr on the hosted page; Web Audio needs CORS.
-    this.audio.crossOrigin = 'anonymous';
+    // Plain HTMLAudioElement transport only. Mobile Safari / WeChat WebViews can
+    // reject or silence remote media routed through createMediaElementSource /
+    // AudioContext, especially for cross-origin AAC; the element itself is reliable.
+    // iOS inline attributes also keep playback from being hijacked by the video UI.
+    this.audio.setAttribute('playsinline', '');
+    this.audio.setAttribute('webkit-playsinline', '');
+    this.audio.volume = 0;
     this.audio.src = this.tracks[0].src;
     this.audio.addEventListener('ended', () => { this.playNext(); });
+    this.audio.addEventListener('error', () => {
+      if (!this.running) return;
+      this.running = false;
+      this.audio.volume = 0;
+      window.dispatchEvent(new CustomEvent('bgm-track', { detail: { error: true, title: this.currentTrack().title, short: this.currentTrack().short, playing: false } }));
+    });
   }
   currentTrack() {
     return this.tracks[this.index];
@@ -1003,26 +1010,40 @@ class Ambience {
     this.level = track.gain;
     this.audio.src = track.src;
     this.audio.load();
-    if (this.master) {
-      const t = this.ctx.currentTime;
-      this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), t);
-      // Only open the gain when the transport is running. Selecting a track while
-      // background music is off must stay silent (and not leak audio during a pause fade).
-      this.master.gain.setTargetAtTime(this.running ? track.gain : 0, t, 0.12);
-    }
-    if (!this.source) this.audio.volume = this.running ? track.gain : 0;
+    // Selecting a track while music is off stays silent until start() is called.
+    this.audio.volume = this.running ? track.gain : 0;
     if (announce) {
       window.dispatchEvent(new CustomEvent('bgm-track', { detail: { title: track.title, short: track.short, index: this.index, total: this.tracks.length, playing } }));
     }
   }
+  _resumePlayback() {
+    // Must be reached synchronously from the click / key gesture. Calling play()
+    // before any await keeps iOS Safari and Android WebView user activation intact.
+    this.audio.volume = this.level;
+    let p;
+    try {
+      p = this.audio.play();
+    } catch (err) {
+      this.running = false;
+      this.audio.volume = 0;
+      return Promise.reject(err);
+    }
+    return Promise.resolve(p).then(() => {
+      this.running = true;
+      return true;
+    }, (err) => {
+      this.running = false;
+      this.audio.volume = 0;
+      throw err;
+    });
+  }
   playNext() {
     if (!this.running) return;
     this.selectTrack(this.index + 1, true, true);
-    const p = this.audio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch((err) => { console.warn('background music next track failed', err); this.running = false; });
-    }
+    this._resumePlayback().catch((err) => {
+      console.warn('background music next track failed', err);
+      window.dispatchEvent(new CustomEvent('bgm-track', { detail: { error: true, title: this.currentTrack().title, short: this.currentTrack().short, playing: false } }));
+    });
   }
   async step(dir) {
     // Manual previous / next: keep the current play/pause state. When playing, the
@@ -1031,77 +1052,31 @@ class Ambience {
     this.selectTrack(this.index + dir, true, wasRunning);
     if (wasRunning) {
       try {
-        await this.audio.play();
+        await this._resumePlayback();
       } catch (err) {
-        this.running = false;
         console.warn('background music switch failed', err);
         throw err;
       }
     }
     return wasRunning;
   }
-  ensureGraph() {
-    if (this.ctx) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) throw new Error('Web Audio unavailable');
-    this.ctx = new AC();
-    const ctx = this.ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = 0;
-    this.master.connect(ctx.destination);
-    // analyser is only for optional level metering / QA; no second output path
-    this.analyser = ctx.createAnalyser();
-    this.analyser.fftSize = 512;
-    this.analyser.smoothingTimeConstant = 0.8;
-    this.master.connect(this.analyser);
-    try {
-      this.source = ctx.createMediaElementSource(this.audio);
-      this.source.connect(this.master);
-    } catch (err) {
-      // fallback: direct <audio> playback using the same gain level
-      this.source = null;
-    }
-  }
   async start() {
-    this.ensureGraph();
     clearTimeout(this.pauseTimer);
-    if (this.ctx.state !== 'running') {
-      try { await this.ctx.resume(); } catch (err) { /* handled below */ }
-    }
-    if (this.ctx.state !== 'running') throw new Error('AudioContext ' + this.ctx.state);
-    // play() is invoked from the click gesture before any awaited network/decode work.
-    await this.audio.play();
-    if (!this.source) this.audio.volume = this.level;
-    const t = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), t);
-    this.master.gain.setTargetAtTime(this.level, t, 0.35);
     this.running = true;
-    return true;
+    return this._resumePlayback();
   }
   stop() {
     this.running = false;
-    if (this.ctx) {
-      const t = this.ctx.currentTime;
-      this.master.gain.cancelScheduledValues(t);
-      this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), t);
-      this.master.gain.setTargetAtTime(0, t, 0.14);
-    }
-    if (!this.source) this.audio.volume = 0;
+    this.audio.volume = 0;
     clearTimeout(this.pauseTimer);
-    this.pauseTimer = setTimeout(() => { if (!this.running) this.audio.pause(); }, 420);
+    // A short beat lets rapid on/off taps cancel cleanly without cutting the sound.
+    this.pauseTimer = setTimeout(() => { if (!this.running) this.audio.pause(); }, 60);
   }
   async toggle() {
     if (this.running) { this.stop(); return false; }
     await this.start(); return true;
   }
-  meter() {
-    if (!this.analyser) return 0;
-    const arr = new Float32Array(this.analyser.fftSize);
-    this.analyser.getFloatTimeDomainData(arr);
-    let sum = 0; for (const v of arr) sum += v * v;
-    return Math.sqrt(sum / arr.length);
-  }
+  meter() { return 0; }
 }
 const ambience = new Ambience();
 
@@ -4939,9 +4914,10 @@ async function boot() {
       ambience,
       audio: () => ({
         running: ambience.running,
-        state: ambience.ctx ? ambience.ctx.state : 'none',
-        gain: ambience.master ? +ambience.master.gain.value.toFixed(4) : 0,
-        rms: ambience.running ? +ambience.meter().toFixed(5) : 0,
+        state: ambience.audio ? (ambience.audio.paused ? 'paused' : 'playing') : 'none',
+        gain: ambience.audio ? +ambience.audio.volume.toFixed(4) : 0,
+        rms: 0,
+        error: ambience.audio && ambience.audio.error ? ambience.audio.error.code : null,
         paused: ambience.audio ? ambience.audio.paused : true,
         currentTime: ambience.audio ? +ambience.audio.currentTime.toFixed(2) : 0,
         duration: ambience.audio && isFinite(ambience.audio.duration) ? +ambience.audio.duration.toFixed(2) : 0,
