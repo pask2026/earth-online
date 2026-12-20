@@ -2004,9 +2004,11 @@ const OCEAN_POINTS = [
   ['北太平洋', 30, -160], ['南太平洋', -32, -140], ['北大西洋', 35, -45], ['南大西洋', -25, -15],
   ['印度洋', -15, 75], ['北冰洋', 75, 0], ['南大洋', -62, 90],
 ];
-const POPULAR_SEARCH_KEYS = ['city:北京', 'school:大光华', 'city:上海', 'country:France', 'sea:南海', 'city:纽约', 'city:悉尼', 'landmark:埃菲尔铁塔'];
+const POPULAR_SEARCH_KEYS = ['city:北京', 'city:上海', 'country:France', 'sea:南海', 'city:纽约', 'city:悉尼', 'landmark:埃菲尔铁塔'];
 // These two stay searchable, but are kept out of the quick-pick / recent list.
-const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', ...URUMQI_DISTRICTS.map((d) => `district:乌鲁木齐 · ${d.name}`)]);
+// The school stays searchable, but it is never auto-inserted into quick picks / recent history —
+// the initial location of the app remains the home district (Tianshan), not the school.
+const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', ...URUMQI_DISTRICTS.map((d) => `district:乌鲁木齐 · ${d.name}`), FOCUS_SCHOOL.key]);
 const SEARCH_RECENT_KEY = 'earth-online-search-recent-v1';
 let CITY_ALIASES_EXTRA = {};
 let SEARCH_ITEMS = [];
@@ -2607,14 +2609,10 @@ class SignalCapture {
     this.preTheme = state.theme;
     if (state.theme === 'military') applyTheme('tech', false);
     if (!state.picked) {
+      // No point selected yet: lock onto the current view centre (the initial view is Tianshan District).
       const inv = new THREE.Quaternion().copy(earthGroup.quaternion).invert();
       const g = localDirToLatLon(new THREE.Vector3(0, 0, 1).applyQuaternion(inv));
-      if (g.lat > 42.6 && g.lat < 45.2 && g.lon > 86.6 && g.lon < 89.2) {
-        // In the Urumqi view the flagship capture target is the priority school.
-        showPick(FOCUS_SCHOOL.lat, FOCUS_SCHOOL.lon, new Date(), FOCUS_SCHOOL.override);
-      } else {
-        showPick(g.lat, g.lon);
-      }
+      showPick(g.lat, g.lon);
     } else if (typeof startViewTween === 'function') {
       startViewTween(state.picked.lat, state.picked.lon, 0.85);
     }
@@ -2756,6 +2754,9 @@ class SignalCapture {
     const mag = 1.6 + ((seed * 7) % 4.5);
     const schoolFocus = haversineKm(lat, lon, FOCUS_SCHOOL.lat, FOCUS_SCHOOL.lon) <= 0.9 || String(place).includes('大光华');
     this.target = { lat, lon, ground, bearing, finalRange, startRange, code, place, schoolFocus };
+    // Only draw the priority-campus overlay while this target IS the school (or after the user
+    // explicitly presses ★校区). A plain Tianshan target must never carry a school tag/pin.
+    this._schoolOverlay = schoolFocus;
     this.el.ground.textContent = `${ground.toFixed(1)} km`;
     this.el.subAz.textContent = `${bearing.toFixed(0)}°`;
     this.el.az.textContent = `${bearing.toFixed(1)}°`;
@@ -2934,6 +2935,7 @@ class SignalCapture {
   }
   _liveSchoolFocus() {
     const L = this.live; if (!L || L.failed) return;
+    this._schoolOverlay = true;
     L.lat = FOCUS_SCHOOL.lat; L.lon = FOCUS_SCHOOL.lon; L.z = this._liveSchoolZ();
     L.moved = true; L.core = false;
     if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
@@ -3591,7 +3593,7 @@ class SignalCapture {
         ctx.fillText(meta.name, X, Y);
       }
     }
-    if (inU) this._drawSchoolFocus(ctx, t, { x0, y0, w, h, cx, cy, mobile, sx, sy });
+    if (inU && this._schoolOverlay) this._drawSchoolFocus(ctx, t, { x0, y0, w, h, cx, cy, mobile, sx, sy });
     ctx.restore();
 
     // 5) plate frame + corner brackets
@@ -3612,7 +3614,7 @@ class SignalCapture {
     if (!mobile && w >= 430) {
       ctx.font = `500 10.5px ${PLANAR_CN}`;
       ctx.fillStyle = 'rgba(255,222,182,.8)';
-      ctx.fillText(!inU ? '实时地图 · 正解墨卡托投影' : (target.schoolFocus ? '重点校区 · 乌鲁木齐市大光华高级中学 · 实时缩放' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 33);
+      ctx.fillText(!inU ? '实时地图 · 正解墨卡托投影' : (this._schoolOverlay ? '重点校区 · 乌鲁木齐市大光华高级中学 · 实时缩放' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 33);
     }
     ctx.textAlign = 'right';
     ctx.font = `500 ${mobile ? 6.8 : 8.2}px ${PLANAR_MONO}`;
@@ -4173,8 +4175,7 @@ class SignalCapture {
     ctx.moveTo(info.cx, info.cy - b - 9); ctx.lineTo(info.cx, info.cy - b - 2);
     ctx.moveTo(info.cx, info.cy + b + 2); ctx.lineTo(info.cx, info.cy + b + 9);
     ctx.stroke();
-    if (info.inU) {
-      const S = FOCUS_SCHOOL;
+    if (info.inU && this._schoolOverlay) {
       const sx = (lon) => info.cx + (lon - info.lon0) * info.cosLat * info.scale;
       const sy = (lat) => info.cy - (lat - info.lat0) * info.scale;
       this._drawSchoolFocus(ctx, t, { x0: info.x0, y0: info.y0, w: info.w, h: info.h, cx: info.cx, cy: info.cy, mobile: info.mobile, sx, sy });
