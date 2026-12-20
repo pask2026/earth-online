@@ -3120,6 +3120,32 @@ class SignalCapture {
     bg.addColorStop(0, 'rgba(40,20,8,1)'); bg.addColorStop(0.58, 'rgba(15,8,3,1)'); bg.addColorStop(1, 'rgba(5,3,1,1)');
     ctx.fillStyle = bg; ctx.fillRect(x0, y0, w, h);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    // First-paint stand-in: our bundled z10 OSM mosaic, re-projected to the live
+    // view. Sharp live tiles draw over it as they arrive — no blank holes and no
+    // oversized low-zoom labels while the deeper tiles are still streaming in.
+    if (inU && PLANAR_TILES.ready && PLANAR_TILES.img && PLANAR_TILES.img.naturalWidth) {
+      const ti = PLANAR_TILES;
+      const bn = Math.pow(2, ti.z);
+      const cols = ti.x1 - ti.x0 + 1, rows = ti.y1 - ti.y0 + 1;
+      const sw = ti.img.naturalWidth / cols, sh = ti.img.naturalHeight / rows;
+      const latOfBakedTile = (yy) => Math.atan(Math.sinh(Math.PI * (1 - 2 * yy / bn))) * 180 / Math.PI;
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+      ctx.globalAlpha = 0.55;
+      for (let ty = ti.y0; ty <= ti.y1; ty++) {
+        const latN = latOfBakedTile(ty), latS = latOfBakedTile(ty + 1);
+        const top = sy(latN), bot = sy(latS);
+        if (bot < y0 - 1 || top > y0 + h + 1) continue;
+        for (let tx = ti.x0; tx <= ti.x1; tx++) {
+          const lonW = tx / bn * 360 - 180, lonE = (tx + 1) / bn * 360 - 180;
+          const left = sx(lonW), right = sx(lonE);
+          if (right < x0 - 1 || left > x0 + w + 1) continue;
+          try {
+            ctx.drawImage(ti.img, (tx - ti.x0) * sw, (ty - ti.y0) * sh, sw, sh,
+              left, top, right - left + 0.8, bot - top + 0.8);
+          } catch (e) {}
+        }
+      }
+    }
     ctx.globalAlpha = 0.98;
     for (const { tx, ty, rec } of tiles) {
       if (rec.status !== 'ok') continue;
