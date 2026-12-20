@@ -366,6 +366,8 @@ body.capture-on #stage { box-shadow: none !important; }
 #capture .sg-mapbtn:active { background: rgba(var(--t), .36); }
 #capture .sg-mapbtn.wide { width: 30px; font-size: 12px; }
 #capture .sg-mapbtn.tgt { width: auto; padding: 0 7px; font-family: var(--zh); font-size: 9px; letter-spacing: .08em; }
+#capture .sg-mapbtn.key { background: rgba(var(--t), .22); border-color: rgba(var(--t-hi), .9); color: #fff7e8; box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 12px rgba(var(--t), .18), 0 0 12px rgba(var(--t), .16); }
+#capture .sg-mapbtn.key:hover { background: rgba(var(--t), .36); color: #fff; }
 #capture .sg-mobile { display: none; }
 
 @media (max-width: 760px) {
@@ -450,3 +452,6 @@ body.capture-on #stage { box-shadow: none !important; }
   #capture .sg-left, #capture .sg-right { transform: scale(.86); transform-origin: top left; }
   #capture .sg-right { transform-origin: top right; }
 }
+
+/* long place names (e.g. the priority school) wrap as a balanced two-line title */
+#rPlace { text-wrap: balance; }
