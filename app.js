@@ -4619,12 +4619,28 @@ function buildHoloDetail(parent) {
   }
   const group = new THREE.Group();
   group.name = 'HoloDetailLayer';
+  // A second, wider halo layer gives the city lights an amber bloom that stays
+  // readable over the bright day-side surface after the baked GLB dots fade.
+  // It shares the light geometry, so the extra cost is only one more 20k-point draw.
+  let lightGlow = null, lightGlowMat = null;
+  if (lights) {
+    lightGlowMat = new THREE.PointsMaterial({
+      size: lightSize * 2, sizeAttenuation: false, map: dotMap, vertexColors: true,
+      transparent: true, opacity: 0.18, alphaTest: 0.001, depthWrite: false, depthTest: true,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+    lightGlow = new THREE.Points(lights.geometry, lightGlowMat);
+    lightGlow.name = 'HoloCityGlow';
+    lightGlow.frustumCulled = false;
+    lightGlow.renderOrder = 3;
+    parent.add(lightGlow);
+  }
   // keep a handle for theme toggles; objects stay direct children of earthGroup
   holoDetail = {
-    group, land, lights, landMat, lightMat, landSize, lightSize,
+    group, land, lights, lightGlow, landMat, lightMat, lightGlowMat, landSize, lightSize,
     landCount: positions.length / 3, lightCount,
   };
-  earthDetailObjs.holo = [land].concat(lights ? [lights] : []);
+  earthDetailObjs.holo = [land].concat(lights ? [lights, lightGlow] : []);
   return holoDetail;
 }
 
@@ -4885,8 +4901,20 @@ function updateCameraForZoom(dt) {
     // round grains take over. Let them grow with the zoom so the hologram stays
     // legible at 3x–4x instead of thinning out into invisible points.
     const grain = 1 + 5.5 * smoothstep((state.zoom - 2.35) / 1.15);
+    // City lights also replace their faded GLB counterparts. Give the warm
+    // grains an earlier, stronger zoom boost plus a soft amber halo so they do
+    // not disappear against the bright terrain at 2.5x–4x.
+    const lightFocus = smoothstep((state.zoom - 1.35) / 1.35);
     holoDetail.landMat.size = holoDetail.landSize * k * grain;
-    if (holoDetail.lightMat) holoDetail.lightMat.size = holoDetail.lightSize * k * grain;
+    if (holoDetail.lightMat) {
+      holoDetail.lightMat.size = Math.min(12.5, holoDetail.lightSize * k * grain * (1 + 2.8 * lightFocus));
+      holoDetail.lightMat.color.setRGB(1, 1 - 0.28 * lightFocus, 1 - 0.58 * lightFocus);
+    }
+    if (holoDetail.lightGlowMat) {
+      holoDetail.lightGlowMat.size = (holoDetail.lightMat ? holoDetail.lightMat.size : holoDetail.lightSize * k * grain) * 2;
+      holoDetail.lightGlowMat.opacity = 0.16 + 0.20 * lightFocus;
+      holoDetail.lightGlowMat.color.setRGB(1, 1 - 0.18 * lightFocus, 1 - 0.40 * lightFocus);
+    }
     holoDetail.landMat.opacity = 0.95 + 0.05 * smoothstep((state.zoom - 2.0) / 0.8);
     if (holoDetail.lightMat) holoDetail.lightMat.opacity = 0.9 + 0.1 * smoothstep((state.zoom - 2.0) / 0.8);
   }
@@ -5223,6 +5251,7 @@ async function boot() {
         lightCount: holoDetail.lightCount,
         landSize: +holoDetail.landMat.size.toFixed(3),
         lightSize: holoDetail.lightMat ? +holoDetail.lightMat.size.toFixed(3) : 0,
+        glowSize: holoDetail.lightGlowMat ? +holoDetail.lightGlowMat.size.toFixed(3) : 0,
         landVisible: holoDetail.land.visible,
         lightsVisible: holoDetail.lights ? holoDetail.lights.visible : false,
         landOpacity: holoDetail.landMat.opacity,
