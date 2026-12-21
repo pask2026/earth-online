@@ -2514,6 +2514,11 @@ const liveNiceStep = (v) => {
   for (const s of [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 30]) if (s >= v) return s;
   return 60;
 };
+// Draw the live OSM tiles one detail step lower than the sharpest source zoom.
+// Baked-in place names then appear about twice as large on screen (the densest
+// part of the capture map), fewer tiles are requested, and every hand-drawn
+// overlay still uses the same WGS84 projection so nothing drifts out of place.
+const liveLabelTileZoom = (z, dpr) => Math.min(19, Math.max(2, Math.round(z + Math.log2(dpr) - 0.585)));
 let LIVE_FILTER_OK = null;
 function liveCanvasFilterOK() {
   if (LIVE_FILTER_OK !== null) return LIVE_FILTER_OK;
@@ -3012,7 +3017,7 @@ class SignalCapture {
       fit, z: S ? this._liveSchoolZ(S) : fit, lat: S ? S.lat : this.target.lat, lon: S ? S.lon : this.target.lon,
       minZ: Math.max(2, fit - 0.6), maxZ: 17.2,
       pointers: new Map(), drag: null, pinch: null, moved: sf, core: false,
-      ok: 0, err: 0, loading: 0, failed: false,
+      ok: 0, err: 0, loading: 0, failed: false, failedAt: 0,
       originKey: `${this.target.lat.toFixed(4)},${this.target.lon.toFixed(4)}`,
     };
     if (this.el && this.el.mapCtl) {
@@ -3044,7 +3049,7 @@ class SignalCapture {
   }
   _liveSchoolFocus() {
     const S = this._schoolForButton();
-    const L = this.live; if (!L || L.failed) return;
+    const L = this.live; if (!L || !this._liveWake()) return;
     if (!S) return;
     this._school = S;
     this._schoolOverlay = true;
@@ -3053,7 +3058,7 @@ class SignalCapture {
     if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
   }
   _liveFit() {
-    const L = this.live; if (!L || L.failed) return;
+    const L = this.live; if (!L || !this._liveWake()) return;
     L.lat = this.target.lat; L.lon = this.target.lon; L.z = L.fit;
     L.moved = false; L.core = false;
     if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
@@ -3090,7 +3095,7 @@ class SignalCapture {
     const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 760 ? 1.5 : 2);
     const world = 256 * Math.pow(2, L.z);
     const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
-    const tz = Math.min(19, Math.max(2, Math.ceil(L.z + Math.log2(dpr) - 0.001)));
+    const tz = liveLabelTileZoom(L.z, dpr);
     const n = Math.pow(2, tz);
     const tx0 = Math.max(0, Math.floor((cX + (x0 - cx) / world) * n));
     const tx1 = Math.min(n - 1, Math.floor((cX + (x0 + w - cx) / world) * n));
@@ -3147,7 +3152,7 @@ class SignalCapture {
     } catch (e) { return img; }
   }
   _liveZoomAt(newZ, px, py) {
-    const L = this.live; if (!L || L.failed || !this.v) return;
+    const L = this.live; if (!L || !this.v || !this._liveWake()) return;
     const z2 = clamp(newZ, L.minZ, L.maxZ);
     if (Math.abs(z2 - L.z) < 1e-4) return;
     const w0 = 256 * Math.pow(2, L.z), w1 = 256 * Math.pow(2, z2);
@@ -3160,23 +3165,35 @@ class SignalCapture {
     L.moved = true; L.core = false;
   }
   _liveZoomStep(d) {
-    const L = this.live; if (!L || L.failed || !this.v) return;
+    const L = this.live; if (!L || !this.v || !this._liveWake()) return;
     this._liveZoomAt(L.z + d, this.v.gx, this.v.gy);
   }
   _liveReset() {
-    const L = this.live; if (!L || L.failed) return;
+    const L = this.live; if (!L || !this._liveWake()) return;
     if (this.target.schoolFocus) { this._liveSchoolFocus(); return; }
     L.lat = this.target.lat; L.lon = this.target.lon; L.z = L.fit; L.moved = false; L.core = false;
     if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
   }
   _liveCore() {
-    const L = this.live; if (!L || L.failed) return;
+    const L = this.live; if (!L || !this._liveWake()) return;
     if (this._inUrumqi()) { L.lat = 43.815; L.lon = 87.60; L.z = Math.min(L.maxZ, Math.max(12.25, L.fit + 3.2)); }
     else { L.lat = this.target.lat; L.lon = this.target.lon; L.z = clamp(Math.max(12.8, L.fit + 3.0), L.minZ, L.maxZ); }
     L.moved = true; L.core = true;
   }
+  _liveWake() {
+    const L = this.live; if (!L) return false;
+    if (!L.failed) return true;
+    if (performance.now() - (L.failedAt || 0) < 450) return false;
+    this._liveRetry();
+    return true;
+  }
+  _liveRetry() {
+    const L = this.live; if (!L) return;
+    for (const [k, rec] of LIVE_TILE_CACHE) if (rec.status === 'err') LIVE_TILE_CACHE.delete(k);
+    L.failed = false; L.failedAt = 0; L.err = 0;
+  }
   _liveReady() {
-    return !!(this.active && this.v && this.live && !this.live.failed && this.root.classList.contains('planar'));
+    return !!(this.active && this.v && this.live && this._liveWake() && this.root.classList.contains('planar'));
   }
   _liveInPlate(e) {
     const r = this._plateRect(); if (!r) return false;
@@ -3591,7 +3608,7 @@ class SignalCapture {
     const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
     const sx = (lon) => cx + (liveLonToX(lon) - cX) * world;
     const sy = (lat) => cy + (liveLatToY(lat) - cY) * world;
-    const tz = Math.min(19, Math.max(2, Math.ceil(L.z + Math.log2(dpr) - 0.001)));
+    const tz = liveLabelTileZoom(L.z, dpr);
     const n = Math.pow(2, tz), tilePx = world / n;
     const tx0 = Math.max(0, Math.floor((cX + (x0 - cx) / world) * n));
     const tx1 = Math.min(n - 1, Math.floor((cX + (x0 + w - cx) / world) * n));
@@ -3605,7 +3622,7 @@ class SignalCapture {
       if (rec.status === 'ok') ok++; else if (rec.status === 'loading') loading++; else err++;
     }
     L.ok = ok; L.loading = loading; L.err = err;
-    if (ok === 0 && loading === 0 && err >= 5) { L.failed = true; return false; }
+    if (ok === 0 && loading === 0 && err >= 5) { L.failed = true; L.failedAt = performance.now(); return false; }
     if (this.el && this.el.mapCtl) this.el.mapCtl.classList.remove('off');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
@@ -4358,12 +4375,16 @@ class SignalCapture {
     const TAU = Math.PI * 2;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Tile servers are rate-limited when several zooms fire at once. If the whole
+    // frame failed, stay on the offline base for a beat, then transparently retry;
+    // the map controls remain on screen and pressing one also wakes the live map.
+    if (this.live && this.live.failed && performance.now() - (this.live.failedAt || 0) > 2200) this._liveRetry();
     if (this.live && !this.live.failed) {
       if (this._drawLivePlanar(ctx, t, info, dpr)) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
-    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.add('off');
+    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.remove('off');
     ctx.drawImage(this._planarBase, 0, 0);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
