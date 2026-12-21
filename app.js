@@ -825,8 +825,13 @@ const materialRefs = {};
 let initialized = false;
 let lastFrameMs = performance.now();
 let renderResizeTimer = 0;
+let paintCount = 0;
 let lastAxisKey = '';
 let lastClockUpdate = 0;
+let lastAxisQuatKey = '';
+const axisInvQ = new THREE.Quaternion();
+const axisDir = new THREE.Vector3();
+const lastZoomUI = { range: '', zoom: '', axisAlt: '', rZoom: '', rAlt: '', pickSig: '' };
 let raycaster, pointerNdc, pointerWorld;
 let hoverDirty = false;
 
@@ -864,13 +869,22 @@ function updateZoomUI() {
   const t = state.targetZoom;
   const pct = clamp((t - ZOOM_MIN) / (ZOOM_MAX - ZOOM_MIN), 0, 1) * 100;
   if (dom.zoomRange) {
-    dom.zoomRange.value = String(t);
-    dom.zoomRange.style.setProperty('--fill', `${pct}%`);
+    const tv = String(t);
+    if (lastZoomUI.range !== tv) {
+      lastZoomUI.range = tv;
+      dom.zoomRange.value = tv;
+      dom.zoomRange.style.setProperty('--fill', `${pct}%`);
+    }
   }
-  if (dom.zoomVal) dom.zoomVal.textContent = `${z.toFixed(2)}×`;
-  if (dom.axisAlt) dom.axisAlt.textContent = `视距 ${Math.round(402 / z)} km`;
-  if (dom.rZoom && state.picked) dom.rZoom.textContent = `${z.toFixed(2)}×`;
-  if (dom.rAlt && state.picked) dom.rAlt.textContent = `${Math.round(402 / z)} km`;
+  const zs = `${z.toFixed(2)}×`;
+  if (dom.zoomVal && lastZoomUI.zoom !== zs) { lastZoomUI.zoom = zs; dom.zoomVal.textContent = zs; }
+  const alt = `视距 ${Math.round(402 / z)} km`;
+  if (dom.axisAlt && lastZoomUI.axisAlt !== alt) { lastZoomUI.axisAlt = alt; dom.axisAlt.textContent = alt; }
+  const pickSig = state.picked ? `${state.picked.lat}|${state.picked.lon}` : '';
+  if (lastZoomUI.pickSig !== pickSig) { lastZoomUI.pickSig = pickSig; lastZoomUI.rZoom = ''; lastZoomUI.rAlt = ''; }
+  if (dom.rZoom && state.picked && lastZoomUI.rZoom !== zs) { lastZoomUI.rZoom = zs; dom.rZoom.textContent = zs; }
+  const rAlt = `${Math.round(402 / z)} km`;
+  if (dom.rAlt && state.picked && lastZoomUI.rAlt !== rAlt) { lastZoomUI.rAlt = rAlt; dom.rAlt.textContent = rAlt; }
 }
 function setZoom(value, smooth = true) {
   const z = clamp(value, ZOOM_MIN, ZOOM_MAX);
@@ -884,9 +898,13 @@ function setZoom(value, smooth = true) {
 function syncAxisHUD(now) {
   if (!earthGroup) return;
   const q = earthGroup.quaternion;
-  const inv = new THREE.Quaternion().copy(q).invert();
-  const local = new THREE.Vector3(0, 0, 1).applyQuaternion(inv);
-  const g = localDirToLatLon(local);
+  const geoTag = `${GEO_FEATURES ? GEO_FEATURES.length : 0}:${typeof URUMQI_FEATURES !== 'undefined' && URUMQI_FEATURES ? URUMQI_FEATURES.length : 0}`;
+  const qKey = `${q.x.toFixed(4)}|${q.y.toFixed(4)}|${q.z.toFixed(4)}|${q.w.toFixed(4)}|${geoTag}`;
+  if (qKey === lastAxisQuatKey) return;
+  lastAxisQuatKey = qKey;
+  axisInvQ.copy(q).invert();
+  axisDir.set(0, 0, 1).applyQuaternion(axisInvQ);
+  const g = localDirToLatLon(axisDir);
   const latR = g.lat.toFixed(2);
   const lonR = g.lon.toFixed(2);
   const place = resolvePlace(g.lat, g.lon, now);
@@ -3068,7 +3086,7 @@ class SignalCapture {
   _liveTilesIn(x0, y0, w, h) {
     const L = this.live; if (!L || !this.v) return [];
     const cx = this.v.gx, cy = this.v.gy;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 760 ? 1.5 : 2);
     const world = 256 * Math.pow(2, L.z);
     const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
     const tz = Math.min(19, Math.max(2, Math.ceil(L.z + Math.log2(dpr) - 0.001)));
@@ -4311,7 +4329,7 @@ class SignalCapture {
     const canvas = this.el && this.el.planarCanvas;
     if (!canvas || !this.v) return;
     const vw = this.v.vw, vh = this.v.vh;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth <= 760 ? 1.5 : 2);
     const target = this.target;
     const originKey = `${target.lat.toFixed(4)},${target.lon.toFixed(4)}`;
     if (this.locked && this._canPlanar() && (!this.live || this.live.originKey !== originKey)) this._liveStart();
@@ -4656,8 +4674,10 @@ function applyStageResolution(scale) {
   // forcing 3-4K canvases through the bloom composer on mobile GPUs.
   const mobile = window.innerWidth <= 760;
   const close = clamp((state.targetZoom - 1) / 1.5, 0, 1);
-  const maxRatio = mobile ? 1.3 + 0.4 * close : 2 + 0.6 * close;
-  const zoomBoost = 1 + Math.max(0, state.targetZoom - 1) * 0.55;
+  // Mobile thermal budget: keep the bloom canvas close to 1.15–1.30× the
+  // 1280×720 stage even at 4× zoom, and do not stack the desktop zoom boost on top.
+  const maxRatio = mobile ? 1.15 + 0.15 * close : 2 + 0.6 * close;
+  const zoomBoost = mobile ? 1 : 1 + Math.max(0, state.targetZoom - 1) * 0.55;
   const ratio = clamp(scale * (window.devicePixelRatio || 1) * zoomBoost, 1, maxRatio);
   const current = composer.getPixelRatio ? composer.getPixelRatio() : renderer.getPixelRatio();
   if (Math.abs(current - ratio) < 0.025) return;
@@ -5054,10 +5074,13 @@ function buildScene(gltf) {
   setupMarker();
 
   // --- post-processing --------------------------------------------------------------------
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  const mobileRender = window.innerWidth <= 760;
+  const dpr = Math.min(window.devicePixelRatio || 1, mobileRender ? 1.2 : 1.75);
   renderer.setPixelRatio(dpr);
   renderer.setSize(W, H, false);
-  const rt = new THREE.WebGLRenderTarget(W * dpr, H * dpr, { type: THREE.HalfFloatType, samples: 2 });
+  // Phones render the same scene at 30 fps, at a lower internal resolution and
+  // without MSAA; the desktop keeps 2× MSAA and the high-resolution bloom pass.
+  const rt = new THREE.WebGLRenderTarget(W * dpr, H * dpr, { type: THREE.HalfFloatType, samples: mobileRender ? 0 : 2 });
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(dpr);
   composer.setSize(W, H);
@@ -5170,9 +5193,13 @@ function updateCameraForZoom(dt) {
 }
 function animate(ms) {
   requestAnimationFrame(animate);
+  if (!initialized) return;
+  // Mobile thermal budget: redraw at ~30 fps. Skipped ticks do not advance
+  // lastFrameMs, so the simulation and transitions keep their real-time speed.
+  if (window.innerWidth <= 760 && ms - lastFrameMs < 31.5) return;
   const dt = Math.min(0.05, (ms - lastFrameMs) / 1000 || 0.016);
   lastFrameMs = ms;
-  if (!initialized) return;
+  paintCount++;
   const t = ms / 1000;
 
   // zoom / camera
@@ -5352,7 +5379,8 @@ async function boot() {
     if (!dom.stage) throw new Error('stage missing');
     fitStage();
     window.addEventListener('resize', fitStage);
-    renderer = new THREE.WebGLRenderer({ canvas: dom.gl, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    const phoneBoot = window.innerWidth <= 760;
+    renderer = new THREE.WebGLRenderer({ canvas: dom.gl, antialias: !phoneBoot, alpha: true, powerPreference: 'high-performance' });
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -5448,6 +5476,13 @@ async function boot() {
       },
       searchState: () => ({ open: searchOpen, active: searchActive, items: searchResults.map((it) => it.zh), recent: [...searchRecent] }),
       layout: () => fitStage(),
+      perf: () => ({
+        mobile: window.innerWidth <= 760,
+        ratio: +((composer && composer.getPixelRatio ? composer.getPixelRatio() : (renderer && renderer.getPixelRatio ? renderer.getPixelRatio() : 0)) || 0).toFixed(3),
+        buffer: renderer ? [renderer.domElement.width, renderer.domElement.height] : null,
+        frames: renderer && renderer.info && renderer.info.render ? renderer.info.render.frame : null,
+        paints: paintCount,
+      }),
       reset: () => resetToHome(),
       rotate: (dLon, dLat) => rotateByStep(dLon, dLat),
       setTheme: (t) => applyTheme(t),
