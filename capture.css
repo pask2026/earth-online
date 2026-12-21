@@ -455,3 +455,59 @@ body.capture-on #stage { box-shadow: none !important; }
 
 /* long place names (e.g. the priority school) wrap as a balanced two-line title */
 #rPlace { text-wrap: balance; }
+
+/* ------------------------------------------------------------------ desktop legibility
+   The HUD uses deliberately small technical captions at its base scale. On a
+   desktop monitor those 8–9px labels are hard to read, so enlarge every text
+   tier while leaving the phone sheet untouched. */
+@media (min-width: 761px) {
+  #capture .sg-top {
+    min-height: 66px;
+    padding: 14px 34px;
+    font-size: 11px;
+  }
+  #capture .sg-emblem { width: 21px; height: 21px; }
+  #capture .sg-brand b { font-size: 16px; letter-spacing: .18em; }
+  #capture .sg-brand small { margin-top: 4px; font-size: 10.5px; letter-spacing: .12em; }
+  #capture .sg-top-mid { top: 12px; gap: 12px; padding: 9px 28px; }
+  #capture .sg-top-mid b { font-size: 14.5px; letter-spacing: .16em; }
+  #capture .sg-top-mid em { font-size: 12.5px; letter-spacing: .08em; }
+  #capture .sg-top-right { gap: 16px; }
+  #capture .sg-utc { font-size: 11px; }
+  #capture .sg-btn { font-size: 11.5px; letter-spacing: .1em; padding: 8px 14px; }
+  #capture .sg-left,
+  #capture .sg-right { top: 98px; gap: 14px; }
+  #capture .sg-left { width: clamp(250px, 21vw, 330px); }
+  #capture .sg-right { width: clamp(252px, 21vw, 322px); }
+  #capture .sg-headline { gap: 9px; font-size: 12px; letter-spacing: .14em; }
+  #capture .sg-headline em { font-size: 12.5px; letter-spacing: .06em; }
+  #capture .sg-range-label { font-size: 11px; letter-spacing: .15em; }
+  #capture .sg-range-label em { font-size: 12.5px; letter-spacing: .07em; }
+  #capture .sg-subrow { font-size: 11px; letter-spacing: .09em; margin-top: 0; }
+  #capture .sg-block { gap: 7px; padding-top: 12px; }
+  #capture .sg-block-title { font-size: 10.5px; letter-spacing: .12em; margin-bottom: 2px; }
+  #capture .sg-row { grid-template-columns: 98px 1fr 92px; gap: 8px; min-height: 20px; font-size: 11px; letter-spacing: .06em; }
+  #capture .sg-row b { font-size: 11px; }
+  #capture .sg-logbox { gap: 5px; font-size: 10.5px; letter-spacing: .06em; }
+  #capture .sg-stat { font-size: clamp(20px, 1.75vw, 25px); letter-spacing: .08em; }
+  #capture .sg-stat-zh { font-size: 13.5px; }
+  #capture .sg-wave-box svg { height: 76px; }
+  #capture .sg-cands { padding-top: 11px; }
+  #capture .sg-cand-head { margin-bottom: 5px; font-size: 10.5px; letter-spacing: .12em; }
+  #capture .sg-cand { gap: 8px; padding: 6px 8px; font-size: 11px; letter-spacing: .06em; }
+  #capture .sg-cand span:first-child { width: 48px; }
+  #capture .sg-cand i { width: 88px; font-size: 10.5px; }
+  #capture .sg-spec { height: 52px; }
+  #capture .sg-bin { font-size: 9.2px; line-height: 1.65; letter-spacing: .07em; }
+  #capture .sg-data { font-size: 10.5px; letter-spacing: .06em; }
+  #capture .sg-lockbox b { font-size: 11px; padding: 4px 8px; }
+  #capture .sg-lock-kicker { font-size: 11px; letter-spacing: .22em; padding: 4px 14px; }
+  #capture .sg-lock-sub { font-size: 13px; padding: 6px 16px; gap: 12px; }
+  #capture .sg-steps { gap: 22px; margin-bottom: 8px; font-size: 10.5px; letter-spacing: .12em; }
+  #capture .sg-metarow { margin-top: 7px; font-size: 11px; letter-spacing: .09em; }
+  #capture .sg-link { font-size: 10px; letter-spacing: .09em; }
+  #capture .sg-mapbtn { width: 34px; height: 30px; font-size: 16px; }
+  #capture .sg-mapbtn.wide { width: 38px; font-size: 14px; }
+  #capture .sg-mapbtn.tgt { width: auto; padding: 0 10px; font-size: 12px; letter-spacing: .05em; }
+  #capture .sg-label { font-size: 10.5px; letter-spacing: .1em; }
+}

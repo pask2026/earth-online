@@ -669,3 +669,113 @@ body[data-theme="military"] .dock .bgm-nav {
   background: rgba(255, 184, 90, .05);
   color: #ffe4ba;
 }
+
+/* ------------------------------------------------------------------ desktop legibility
+   The landing page is authored on a 1280×720 stage that fitStage() scales to the
+   viewport. These overrides enlarge the readout, controls and captions for desktop
+   without touching the phone edition (its rules live in mobile.css). */
+@media (min-width: 1181px) {
+  .hero { width: 318px; }
+  .hero-copy { width: 314px; font-size: 13.2px; line-height: 1.82; }
+  .eyebrow { font-size: 9.2px; }
+  .eyebrow em { font-size: 10px; }
+  .hero-hint { font-size: 11.2px; row-gap: 7px; }
+  .hero-hint .k { font-size: 9.8px; min-width: 48px; }
+  .view-axis { width: 282px; margin-top: 15px; }
+  .axis-label { font-size: 10.2px; }
+  .axis-label em { font-size: 8.4px; }
+  .axis-coords { font-size: 24px; }
+  .axis-coords b { font-size: 16px; }
+  .axis-sub { font-size: 11.2px; }
+  .axis-sub .axis-zh { font-size: 9px; }
+  .axis-alt { font-size: 9.2px; }
+
+  .readout { right: 36px; top: 102px; width: clamp(296px, 21vw, 318px); padding: 17px 19px; }
+  .readout-head { font-size: 9.8px; }
+  .readout-head em { font-size: 10px; }
+  .empty-title { font-size: 21px; }
+  .empty-latin { font-size: 8.8px; }
+  .readout-empty p { width: 258px; font-size: 12.2px; }
+  .empty-coords { font-size: 8.8px; margin-top: 14px; }
+  .empty-coords b { font-size: 11.8px; }
+  .r-place span { font-size: 21px; }
+  .r-place small { font-size: 9px; }
+  .r-coords label { font-size: 8.6px; }
+  .r-coords span { font-size: 23px; }
+  .r-geo label { font-size: 8.3px; }
+  .r-geo b { font-size: 11.8px; }
+  .r-dms { font-size: 9.4px; }
+  .r-grid { margin-top: 11px; gap: 10px 12px; }
+  .r-grid label { font-size: 8.8px; }
+  .r-grid b { font-size: 12px; }
+  .clear-btn { height: 32px; font-size: 11px; }
+  .clear-btn span { font-size: 8.8px; }
+
+  /* search results dropdown */
+  .search-results { width: 436px; max-height: 440px; }
+  .sr-head { font-size: 9.2px; }
+  .sr-item { padding: 10px 14px; gap: 12px; }
+  .sr-ico { width: 30px; height: 30px; font-size: 12px; }
+  .sr-zh { font-size: 14px; }
+  .sr-sub { font-size: 9.2px; }
+  .sr-side { max-width: 170px; }
+  .sr-en { max-width: 170px; font-size: 10.2px; }
+  .sr-kind { font-size: 9.2px; }
+  .sr-empty { font-size: 12.2px; }
+
+  /* bottom control dock */
+  .dock { bottom: 15px; height: 46px; gap: 7px; padding: 0 13px; }
+  .dock-lead { font-size: 10px; }
+  .dock-lead.rot-lead { font-size: 11.4px; letter-spacing: .06em; }
+  .dock-divider { height: 22px; margin: 0 1px; }
+  .zoom-btn { width: 28px; height: 28px; font-size: 16px; }
+  .zoom-btn.rot-btn { font-size: 15px; }
+  .zoom-val { font-size: 11.6px; min-width: 46px; }
+  .zoom-track-wrap { width: 108px; }
+  .zoom-track-wrap.bright-track { width: 76px; }
+  .zoom-track { height: 3px; }
+  .zoom-track::-webkit-slider-thumb { width: 12px; height: 12px; margin-top: -4.5px; }
+  .reset-btn { height: 28px; font-size: 11px; gap: 5px; }
+  .bgm-now { min-width: 102px; font-size: 10px; }
+  .dock .bgm-nav { font-size: 17px; }
+  .clear-btn { padding: 0 12px; }
+  .ghost-btn .eq { height: 10px; }
+
+  /* briefing captions */
+  .captions { padding: 15px 20px 16px; }
+  .cap-head { font-size: 10.4px; margin-bottom: 9px; }
+  .cap-tag { font-size: 9.8px; padding: 3px 9px; }
+  .cap-skip { height: 26px; font-size: 10.4px; padding: 0 10px; }
+  .cap-en { font-size: 14.4px; line-height: 1.6; }
+  .cap-zh { font-size: 12.2px; line-height: 1.65; margin-top: 7px; }
+  body[data-lang="zh"] .cap-zh { font-size: 16px; line-height: 1.6; }
+  body[data-lang="zh"] .cap-en { font-size: 11.4px; line-height: 1.55; margin-top: 6px; }
+  .cap-bar { margin-top: 10px; }
+  .audio-toast { font-size: 11px; padding: 8px 15px 8px 13px; }
+  .audio-toast::before { width: 6px; height: 6px; }
+
+  .sheet-deco { font-size: 7.4px; }
+}
+
+/* header controls: only where there is real horizontal room */
+@media (min-width: 1381px) {
+  .topbar { font-size: 9.4px; padding: 0 26px; }
+  .topbar::after { left: 26px; right: 26px; }
+  .brand { gap: 7px; }
+  .brand-mark { width: 9px; height: 9px; }
+  .brand-main { font-size: 12.8px; letter-spacing: .18em; }
+  .brand-slash { font-size: 10.5px; }
+  .brand-sub { font-size: 9px; letter-spacing: .19em; }
+  .clock { font-size: 12px; margin-right: 6px; gap: 5px; }
+  .clock small { font-size: 8.2px; }
+  .topbar-right { gap: 5px; }
+  .ghost-btn { height: 28px; padding: 0 7px; font-size: 9.4px; gap: 5px; }
+  .ghost-btn.icon-only { width: 28px; }
+  .voice-btn { padding-left: 7px; }
+  .lang-switch, .theme-switch { height: 28px; }
+  .lang-opt, .theme-opt { height: 22px; padding: 0 6px; font-size: 9.4px; gap: 4px; }
+  .search-wrap { height: 31px; }
+  .search-input { font-size: 11.2px; }
+  .search-kbd { font-size: 8.6px; }
+  .search-ico { width: 14px; height: 14px; }
+}

@@ -361,6 +361,7 @@ const FOCUS_SCHOOLS = Object.freeze([
       Object.freeze([[114.33248, 30.349939], [114.333301, 30.350071], [114.333799, 30.348707], [114.332868, 30.348592], [114.33248, 30.349939]]),
     ]),
     nearby: Object.freeze([
+      Object.freeze({ lon: 114.332062, lat: 30.353313, zh: '江夏夜市', en: 'JIANGXIA NIGHT MARKET', tag: '夜市', dx: 8, dy: 12, align: 'left' }),
       Object.freeze({ lon: 114.339192, lat: 30.356246, zh: '纸坊东站', en: 'ZHIFANGDONG STATION', tag: '武咸城际', dx: 8, dy: 12, align: 'left' }),
       Object.freeze({ lon: 114.33688, lat: 30.34725, zh: '大花山', en: 'DAHUA MOUNTAIN', tag: '山体', dx: 12, dy: 12, align: 'left' }),
       Object.freeze({ lon: 114.319088, lat: 30.347678, zh: '纸坊大街站', en: 'ZHIFANG AVENUE', tag: '地铁 7 号线', dx: 0, dy: 16, align: 'center' }),
@@ -3381,10 +3382,12 @@ class SignalCapture {
     }
 
     // ---------- floating name plate (never covers the campus itself) ----------
-    const nameSz = mobile ? 12.2 : 16.5;
-    const enSz = mobile ? 6.5 : 8;
-    const tagSz = mobile ? 6.6 : 7.6;
-    const addrSz = mobile ? 6.5 : 8;
+    // Desktop name plates are larger and fade down only when the map frame is narrow.
+    const fs = mobile ? 1 : clamp(w / 700, 0.84, 1);
+    const nameSz = mobile ? 12.2 : 20 * fs;
+    const enSz = mobile ? 6.5 : 9.6 * fs;
+    const tagSz = mobile ? 6.6 : 9.2 * fs;
+    const addrSz = mobile ? 6.5 : 9.6 * fs;
     const tagTxt = mobile ? '★ 重点校区' : '★ 重点校区 / PRIORITY CAMPUS';
     const addrTxt = mobile ? (S.shortAddr || S.address) : S.address;
     const enTxt = mobile ? S.enShort : S.en;
@@ -3398,10 +3401,12 @@ class SignalCapture {
     const tagW = ctx.measureText(tagTxt).width;
     ctx.font = `500 ${addrSz}px ${PLANAR_CN}`;
     const addrW = ctx.measureText(addrTxt).width;
-    const bw2 = Math.min(w - 20, Math.ceil(Math.max(nameW + 4, enW + 4, tagW + addrW + 13) + 26));
-    const bh2 = mobile ? 50 : 63;
-    const nameTop = mobile ? 28.5 : 37.5;
-    const enTop = mobile ? 41 : 52;
+    const padX = mobile ? 14 : 16;
+    const bw2 = Math.min(w - 20, Math.ceil(Math.max(nameW + 4, enW + 4, tagW + addrW + 14) + padX * 2));
+    const bh2 = mobile ? 50 : Math.round(76 * fs);
+    const metaTop = mobile ? 13.5 : 19.5 * fs;
+    const nameTop = mobile ? 28.5 : 43 * fs;
+    const enTop = mobile ? 41 : 62 * fs;
     let lx = clamp((big ? (bx0 + bx1) / 2 : ax) - bw2 / 2, x0 + 10, x0 + w - bw2 - 10);
     let ly, below = false;
     if (big) {
@@ -3444,17 +3449,17 @@ class SignalCapture {
     // meta line: tag left, address right
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.font = `700 ${tagSz}px ${PLANAR_CN}`; ctx.fillStyle = 'rgba(255,202,132,.94)';
-    ctx.fillText(tagTxt, lx + 14, ly + (mobile ? 13.5 : 15.5));
+    ctx.fillText(tagTxt, lx + padX, ly + metaTop);
     ctx.textAlign = 'right';
     ctx.font = `500 ${addrSz}px ${PLANAR_CN}`; ctx.fillStyle = 'rgba(255,218,170,.74)';
-    ctx.fillText(addrTxt, lx + bw2 - 12, ly + (mobile ? 13.5 : 15.5));
+    ctx.fillText(addrTxt, lx + bw2 - (mobile ? 12 : 14), ly + metaTop);
     // name + English line
     ctx.textAlign = 'left';
     ctx.save(); ctx.shadowColor = 'rgba(255,170,78,.55)'; ctx.shadowBlur = 10;
     ctx.font = `700 ${nameSz}px ${PLANAR_CN}`; ctx.fillStyle = '#fff5e2';
-    ctx.fillText(S.name, lx + 14, ly + nameTop); ctx.restore();
+    ctx.fillText(S.name, lx + padX, ly + nameTop); ctx.restore();
     ctx.font = `600 ${enSz}px ${PLANAR_MONO}`; ctx.fillStyle = 'rgba(255,210,154,.86)';
-    ctx.fillText(enTxt, lx + 14, ly + enTop);
+    ctx.fillText(enTxt, lx + padX, ly + enTop);
     ctx.restore();
     this._schoolHit = { x: lx, y: ly, w: bw2, h: bh2, ax, ay, big };
     this._drawNearbyPOIs(ctx, t, o, S, this._schoolHit);
@@ -3475,14 +3480,15 @@ class SignalCapture {
       if (mobile && dist > 1.5) continue;
       if (hit && X > hit.x - 8 && X < hit.x + hit.w + 8 && Y > hit.y - 8 && Y < hit.y + hit.h + 8) continue;
       if (X > x0 + w - 176 && Y < y0 + 66) continue;
-      const zhSz = mobile ? 8.3 : 10.2, subSz = mobile ? 5.9 : 7;
+      const fs = mobile ? 1 : clamp(w / 700, 0.84, 1);
+      const zhSz = mobile ? 8.3 : 12.2 * fs, subSz = mobile ? 5.9 : 8.6 * fs;
       const subTxt = `${p.tag} · ${dist.toFixed(1)} km`;
       ctx.font = `700 ${zhSz}px ${PLANAR_CN}`;
       const nw = ctx.measureText(p.zh).width;
       ctx.font = `500 ${subSz}px ${PLANAR_CN}`;
       const sw = ctx.measureText(subTxt).width;
-      const bw = Math.min(w - 24, Math.ceil(Math.max(nw, sw) + 18));
-      const bh = mobile ? 25 : 31;
+      const bw = Math.min(w - 24, Math.ceil(Math.max(nw, sw) + (mobile ? 18 : 20)));
+      const bh = mobile ? 25 : Math.round(36 * fs);
       const align = p.align || 'left';
       let bx = align === 'right' ? X + (p.dx ?? -10) - bw
         : align === 'center' ? X + (p.dx ?? 0) - bw / 2
@@ -3509,9 +3515,9 @@ class SignalCapture {
       ctx.fillStyle = 'rgba(255,187,102,.92)'; ctx.fillRect(bx + 1, by + 3, 2, bh - 6);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       ctx.font = `700 ${zhSz}px ${PLANAR_CN}`; ctx.fillStyle = '#fff0d8';
-      ctx.fillText(p.zh, bx + 9, by + (mobile ? 10.8 : 13.6));
+      ctx.fillText(p.zh, bx + 9, by + (mobile ? 10.8 : bh * 0.43));
       ctx.font = `500 ${subSz}px ${PLANAR_CN}`; ctx.fillStyle = 'rgba(255,196,128,.76)';
-      ctx.fillText(subTxt, bx + 9, by + (mobile ? 20.8 : 25.3));
+      ctx.fillText(subTxt, bx + 9, by + (mobile ? 20.8 : bh * 0.81));
     }
     ctx.restore();
   }
@@ -3523,7 +3529,8 @@ class SignalCapture {
     if (this._schoolOverlay && this._school) return;
     const target = this.target || {};
     const { x0, y0, w } = info;
-    const maxW = Math.min(300, w - 28);
+    const maxW = Math.min(344, w - 28);
+    const fs = clamp(w / 700, 0.84, 1);
     const fitText = (txt, maxW2, font) => {
       ctx.font = font;
       if (ctx.measureText(txt).width <= maxW2) return txt;
@@ -3531,14 +3538,14 @@ class SignalCapture {
       while (s.length > 2 && ctx.measureText(s + '…').width > maxW2) s = s.slice(0, -1);
       return s + '…';
     };
-    const zhFont = `700 14.5px ${PLANAR_CN}`, enFont = `600 7.4px ${PLANAR_MONO}`;
+    const zhFont = `700 ${18.5 * fs}px ${PLANAR_CN}`, enFont = `600 ${9.4 * fs}px ${PLANAR_MONO}`;
     const zhTxt = fitText(target.place || '未知坐标', maxW - 26, zhFont);
     const enTxt = fitText(String(target.latin || 'WORLD COORDINATE TARGET').toUpperCase(), maxW - 26, enFont);
-    const metaFont = `700 7px ${PLANAR_MONO}`, coordFont = `600 8px ${PLANAR_MONO}`;
+    const metaFont = `700 ${9 * fs}px ${PLANAR_MONO}`, coordFont = `600 ${10.5 * fs}px ${PLANAR_MONO}`;
     ctx.font = zhFont; const wZh = ctx.measureText(zhTxt).width;
     ctx.font = enFont; const wEn = ctx.measureText(enTxt).width;
-    const bw = Math.min(w - 28, Math.ceil(Math.max(wZh, wEn, 186) + 28));
-    const bh = 73, bx = x0 + 14, by = y0 + 48, cut = 7;
+    const bw = Math.min(w - 28, Math.ceil(Math.max(wZh, wEn, 232 * fs) + 30));
+    const bh = 92 * fs, bx = x0 + 14, by = y0 + 52, cut = 8;
     ctx.save();
     const card = () => {
       ctx.beginPath();
@@ -3550,26 +3557,26 @@ class SignalCapture {
     ctx.fillStyle = 'rgba(9,6,3,.9)'; ctx.fill(); ctx.restore();
     card(); ctx.fillStyle = 'rgba(23,13,6,.58)'; ctx.fill();
     card(); ctx.strokeStyle = 'rgba(255,194,124,.74)'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,187,102,.96)'; ctx.fillRect(bx + 1.5, by + cut + 2, 2.5, bh - cut * 2 - 2);
+    ctx.fillStyle = 'rgba(255,187,102,.96)'; ctx.fillRect(bx + 1.5, by + cut + 2, 3, bh - cut * 2 - 2);
     ctx.strokeStyle = 'rgba(255,236,196,.9)'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx + bw - 8, by + 1); ctx.lineTo(bx + bw - 1, by + 1); ctx.lineTo(bx + bw - 1, by + 8); ctx.stroke();
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
     const blink = 0.62 + 0.36 * (0.5 + 0.5 * Math.sin(t * 4.6));
     ctx.fillStyle = `rgba(255,188,104,${blink.toFixed(3)})`;
-    ctx.beginPath(); ctx.arc(bx + 15, by + 13.5, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + 16, by + 17 * fs, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.font = metaFont; ctx.fillStyle = 'rgba(255,202,134,.94)';
-    ctx.fillText('TARGET LOCKED · 目标锁定', bx + 22, by + 16.5);
+    ctx.fillText('TARGET LOCKED · 目标锁定', bx + 25, by + 20.5 * fs);
     ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,202,134,.58)';
-    ctx.fillText('WGS 84', bx + bw - 12, by + 16.5);
+    ctx.fillText('WGS 84', bx + bw - 14, by + 20.5 * fs);
     ctx.textAlign = 'left';
     ctx.font = zhFont; ctx.fillStyle = '#fff3df';
-    ctx.fillText(zhTxt, bx + 14, by + 36.5);
+    ctx.fillText(zhTxt, bx + 15, by + 47 * fs);
     ctx.font = enFont; ctx.fillStyle = 'rgba(255,204,146,.84)';
-    ctx.fillText(enTxt, bx + 14, by + 48.5);
+    ctx.fillText(enTxt, bx + 15, by + 64 * fs);
     ctx.font = coordFont; ctx.fillStyle = 'rgba(255,220,172,.9)';
-    ctx.fillText(`${fmtLat(target.lat)} / ${fmtLon(target.lon)}`, bx + 14, by + 63.5);
+    ctx.fillText(`${fmtLat(target.lat)} / ${fmtLon(target.lon)}`, bx + 15, by + 82 * fs);
     ctx.textAlign = 'right'; ctx.font = metaFont; ctx.fillStyle = 'rgba(255,192,124,.68)';
-    ctx.fillText(`LOCK ${target.code || '—'}`, bx + bw - 12, by + 63.5);
+    ctx.fillText(`LOCK ${target.code || '—'}`, bx + bw - 14, by + 82 * fs);
     ctx.restore();
   }
   _drawLivePlanar(ctx, t, info, dpr) {
@@ -3578,6 +3585,7 @@ class SignalCapture {
     const TAU = Math.PI * 2;
     const target = this.target;
     const inU = this._inUrumqi();
+    const fs = mobile ? 1 : clamp(w / 700, 0.86, 1);
     this._schoolHit = null;
     const world = 256 * Math.pow(2, L.z);
     const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
@@ -3667,7 +3675,7 @@ class SignalCapture {
       ctx.strokeStyle = 'rgba(255,196,126,.55)';
       ctx.beginPath(); ctx.moveTo(X, y0); ctx.lineTo(X, y0 + 5); ctx.moveTo(X, y0 + h - 5); ctx.lineTo(X, y0 + h); ctx.stroke();
       if (!mobile && X > x0 + 122 && X < x0 + w - 70) {
-        ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.font = `500 ${(10.2 * fs).toFixed(2)}px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = 'rgba(255,198,132,.6)';
         ctx.fillText(`${Math.abs(lon).toFixed(dec(lonStep))}°${lon >= 0 ? 'E' : 'W'}`, X, y0 + h - 24);
       }
@@ -3680,7 +3688,7 @@ class SignalCapture {
       ctx.strokeStyle = 'rgba(255,196,126,.55)';
       ctx.beginPath(); ctx.moveTo(x0, Y); ctx.lineTo(x0 + 5, Y); ctx.moveTo(x0 + w - 5, Y); ctx.lineTo(x0 + w, Y); ctx.stroke();
       if (!mobile && Y > y0 + 58 && Y < y0 + h - 36) {
-        ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.font = `500 ${(10.2 * fs).toFixed(2)}px ${PLANAR_MONO}`; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.fillStyle = 'rgba(255,198,132,.6)';
         ctx.fillText(`${Math.abs(lat).toFixed(dec(latStep))}°${lat >= 0 ? 'N' : 'S'}`, x0 + 8, Y - 7);
       }
@@ -3776,11 +3784,11 @@ class SignalCapture {
         const ax = sx(meta.lon), ay = sy(meta.lat);
         if (ax < x0 + 16 || ax > x0 + w - 16 || ay < y0 + 46 || ay > y0 + h - 34) return null;
         const enX = cx + off[0] * k, enY = cy + off[1] * k;
-        ctx.font = `600 12px ${PLANAR_CN}`;
+        ctx.font = `600 ${(14.5 * fs).toFixed(2)}px ${PLANAR_CN}`;
         const cnW = ctx.measureText(meta.name).width;
-        ctx.font = `500 7.2px ${PLANAR_MONO}`;
+        ctx.font = `500 ${(8.8 * fs).toFixed(2)}px ${PLANAR_MONO}`;
         const enW = ctx.measureText(meta.en).width;
-        const bw = Math.max(cnW, enW) + 18, bh = 31;
+        const bw = Math.max(cnW, enW) + 24, bh = Math.round(38 * fs);
         return { meta, ax, ay, lx: enX, ly: enY, bx: enX - bw / 2, by: enY - bh / 2, bw, bh, isT: !!target.place && target.place.includes(meta.name) };
       }).filter(Boolean);
       for (const it of items) {
@@ -3801,10 +3809,10 @@ class SignalCapture {
         ctx.fillStyle = it.isT ? '#ffc788' : 'rgba(255,176,103,.78)';
         ctx.fillRect(it.bx, it.by, 2, it.bh);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `600 12px ${PLANAR_CN}`; ctx.fillStyle = it.isT ? '#fff2df' : '#ffe1bd';
-        ctx.fillText(it.meta.name, it.lx, it.by + 11);
-        ctx.font = `500 7.2px ${PLANAR_MONO}`; ctx.fillStyle = it.isT ? 'rgba(255,208,154,.9)' : 'rgba(255,180,116,.62)';
-        ctx.fillText(it.meta.en, it.lx, it.by + 22.5);
+        ctx.font = `600 ${(14.5 * fs).toFixed(2)}px ${PLANAR_CN}`; ctx.fillStyle = it.isT ? '#fff2df' : '#ffe1bd';
+        ctx.fillText(it.meta.name, it.lx, it.by + bh * 0.40);
+        ctx.font = `500 ${(8.8 * fs).toFixed(2)}px ${PLANAR_MONO}`; ctx.fillStyle = it.isT ? 'rgba(255,208,154,.9)' : 'rgba(255,180,116,.62)';
+        ctx.fillText(it.meta.en, it.lx, it.by + bh * 0.76);
       }
     } else if (inU && mobile && nearFit) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3821,7 +3829,7 @@ class SignalCapture {
     } else if (inU && !mobile) {
       // zoomed into the city: small haloed names at the centroids for orientation
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = `600 10px ${PLANAR_CN}`;
+      ctx.font = `600 ${(12.5 * fs).toFixed(2)}px ${PLANAR_CN}`;
       for (const meta of URUMQI_DISTRICTS) {
         const X = sx(meta.lon), Y = sy(meta.lat);
         if (X < x0 + 30 || X > x0 + w - 30 || Y < y0 + 54 || Y > y0 + h - 40) continue;
@@ -3848,17 +3856,17 @@ class SignalCapture {
     // 6) headers
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    ctx.font = `600 ${mobile ? 7.4 : 9}px ${PLANAR_MONO}`;
+    ctx.font = `600 ${mobile ? 7.4 : (11.2 * fs).toFixed(2)}px ${PLANAR_MONO}`;
     ctx.fillStyle = 'rgba(255,198,132,.94)';
     ctx.fillText(inU ? 'URUMQI · LIVE TILE MAP' : 'LIVE TILE MAP · WGS 84', x0 + 14, y0 + 16);
     if (!mobile && w >= 430) {
-      ctx.font = `500 10.5px ${PLANAR_CN}`;
+      ctx.font = `500 ${(12.8 * fs).toFixed(2)}px ${PLANAR_CN}`;
       ctx.fillStyle = 'rgba(255,222,182,.8)';
       const schoolTitle = this._schoolOverlay && this._school ? `重点校区 · ${this._school.name} · 实时缩放` : '';
-      ctx.fillText(schoolTitle || (!inU ? '实时地图 · 正解墨卡托投影' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 33);
+      ctx.fillText(schoolTitle || (!inU ? '实时地图 · 正解墨卡托投影' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 36);
     }
     ctx.textAlign = 'right';
-    ctx.font = `500 ${mobile ? 6.8 : 8.2}px ${PLANAR_MONO}`;
+    ctx.font = `500 ${mobile ? 6.8 : (9.8 * fs).toFixed(2)}px ${PLANAR_MONO}`;
     ctx.fillStyle = loading ? 'rgba(255,214,166,.94)' : 'rgba(255,190,124,.8)';
     const rightTag = mobile ? `LIVE // Z${L.z.toFixed(1)}` : `LIVE TILES // Z${L.z.toFixed(2)} · ${loading ? 'LOADING ' + loading : err ? 'RETRY ' + err : 'WGS 84'}`;
     ctx.fillText(rightTag, x0 + w - 14, y0 + 16);
@@ -3873,14 +3881,14 @@ class SignalCapture {
     ctx.strokeStyle = 'rgba(255,198,132,.82)'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + barLen, by); ctx.lineTo(bx + barLen, by - 4); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(bx + barLen * 0.5, by - 2.6); ctx.lineTo(bx + barLen * 0.5, by); ctx.stroke();
-    ctx.font = `500 ${mobile ? 7 : 8}px ${PLANAR_MONO}`;
+    ctx.font = `500 ${mobile ? 7 : (9.6 * fs).toFixed(2)}px ${PLANAR_MONO}`;
     ctx.fillStyle = 'rgba(255,206,148,.86)';
     ctx.textAlign = 'left'; ctx.fillText('0', bx, by - 6);
     ctx.textAlign = 'right'; ctx.fillText(`${km} km`, bx + barLen, by - 6);
 
     // 8) footer hints + attribution
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `500 ${mobile ? 6.8 : 8}px ${PLANAR_MONO}`;
+    ctx.font = `500 ${mobile ? 6.8 : (9.8 * fs).toFixed(2)}px ${PLANAR_MONO}`;
     ctx.fillStyle = 'rgba(255,184,112,.7)';
     ctx.textAlign = 'left';
     if (mobile) ctx.fillText(`GRID ${lonStep}°`, x0 + 14, y0 + h - 10);
@@ -3893,22 +3901,23 @@ class SignalCapture {
       ctx.fillText('© OSM', cx + 6, y0 + h - 10);
     } else if (w >= 430) {
       ctx.textAlign = 'center';
-      ctx.font = `500 6.6px ${PLANAR_MONO}`;
+      ctx.font = `500 ${(8.3 * fs).toFixed(2)}px ${PLANAR_MONO}`;
       ctx.fillStyle = 'rgba(255,184,112,.58)';
       ctx.fillText(w >= 520 ? 'LIVE MAP © OPENSTREETMAP CONTRIBUTORS' : '© OSM', cx, y0 + h - 10);
     }
     if (!mobile) {
-      ctx.textAlign = 'right'; ctx.font = `500 8px ${PLANAR_MONO}`; ctx.fillStyle = 'rgba(255,190,120,.72)';
+      ctx.textAlign = 'right'; ctx.font = `500 ${(9.8 * fs).toFixed(2)}px ${PLANAR_MONO}`; ctx.fillStyle = 'rgba(255,190,120,.72)';
       ctx.fillText(`TGT // ${target.place || ''}`, x0 + w - 14, y0 + h - 10);
     }
 
     // 9) first-load veil while the initial 64-ish tiles are still streaming
     if (ok === 0 && loading > 0) {
+      const veilW = mobile ? 188 : 238, veilH = mobile ? 30 : 36;
       ctx.fillStyle = 'rgba(8,4,2,.82)';
-      ctx.fillRect(cx - 94, cy - 15, 188, 30);
+      ctx.fillRect(cx - veilW / 2, cy - veilH / 2, veilW, veilH);
       ctx.strokeStyle = 'rgba(255,186,112,.42)'; ctx.lineWidth = 1;
-      ctx.strokeRect(cx - 93.5, cy - 14.5, 187, 29);
-      ctx.font = `500 8px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeRect(cx - veilW / 2 + 0.5, cy - veilH / 2 + 0.5, veilW - 1, veilH - 1);
+      ctx.font = `500 ${mobile ? 8 : (10.6 * fs).toFixed(2)}px ${PLANAR_MONO}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255,214,166,.9)';
       ctx.fillText('FETCHING LIVE TILES · 接入实时地图…', cx, cy + 1);
     }
