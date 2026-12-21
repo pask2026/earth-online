@@ -288,37 +288,104 @@ const URUMQI_DISTRICTS = [
   { name: '乌鲁木齐县', en: 'URUMQI COUNTY', full: 'URUMQI · URUMQI COUNTY', lat: 43.38505, lon: 87.350611,
     aliases: ['乌鲁木齐县', '乌县', '南山', 'urumqi county', 'wulumuqixian', 'wlmqx'] },
 ];
-// Priority campus overlay. OSM has the school polygon (way 1019857693) but no
-// name tag, so standard tiles render an anonymous pale-yellow parcel. These
-// coordinates come from that polygon + the mapped running track (way 37804094);
-// the pin coordinate is matched against the Baidu Maps POI for the school.
-const FOCUS_SCHOOL = Object.freeze({
-  key: 'school:大光华',
-  name: '乌鲁木齐市大光华高级中学',
-  en: 'URUMQI DAGUANGHUA SENIOR HIGH SCHOOL',
-  enShort: 'DAGUANGHUA SENIOR HIGH SCHOOL',
-  address: '新市区 · 乌昌路 2456 号',
-  lat: 43.9275292, lon: 87.4408672,
-  region: '中国 · 新疆 · 乌鲁木齐市 · 新市区 · 乌昌路 2456 号',
-  override: Object.freeze({
-    zh: '乌鲁木齐市大光华高级中学',
+// Priority campus overlays. These OSM campus parcels carry no useful name tag on
+// standard tiles, so the school name, grounds and sports fields are drawn above
+// the real basemap. Urumqi Daguanghua uses OSM ways 1019857693 + 37804094; Wuhan
+// UEST's outline is the verified Baidu campus polyline (converted to WGS 84) and
+// its two pitches are OSM ways 1270366844 + 1270366845.
+const FOCUS_SCHOOLS = Object.freeze([
+  Object.freeze({
+    key: 'school:大光华',
+    name: '乌鲁木齐市大光华高级中学',
     en: 'URUMQI DAGUANGHUA SENIOR HIGH SCHOOL',
-    region: '中国 · 新疆 · 乌鲁木齐市 · 新市区 · 乌昌路 2456 号',
+    enShort: 'DAGUANGHUA SENIOR HIGH SCHOOL',
+    address: '新市区 · 乌昌路 2456 号',
+    shortAddr: '乌昌路 2456 号',
+    lat: 43.9275292, lon: 87.4408672,
+    tz: 'Asia/Shanghai',
+    region: '中国 · 新疆 · 乌鲁木齐市 · 新市区',
+    override: Object.freeze({
+      zh: '乌鲁木齐市大光华高级中学',
+      en: 'URUMQI DAGUANGHUA SENIOR HIGH SCHOOL',
+      region: '中国 · 新疆 · 乌鲁木齐市 · 新市区',
+    }),
+    campus: Object.freeze([
+      [87.4365802, 43.9259934], [87.4385865, 43.9242625], [87.4450774, 43.9289761],
+      [87.4446268, 43.9297951], [87.4431677, 43.9307378], [87.4365802, 43.9259934],
+    ]),
+    track: Object.freeze([
+      [87.440671, 43.927696], [87.441547, 43.928295], [87.441676, 43.928339], [87.441822, 43.928351],
+      [87.441968, 43.928339], [87.442096, 43.928277], [87.442216, 43.928202], [87.442234, 43.928104],
+      [87.442242, 43.927955], [87.442199, 43.927881], [87.441281, 43.927220], [87.441161, 43.927189],
+      [87.440963, 43.927189], [87.440843, 43.927220], [87.440731, 43.927281], [87.440637, 43.927393],
+      [87.440611, 43.927547], [87.440671, 43.927696],
+    ]),
+    aliases: ['大光华', '大光华中学', '大光华高中', '大光华高级中学', '乌鲁木齐大光华', '乌鲁木齐市大光华高级中学',
+      '乌市大光华', '乌昌路2456号', 'daguanhua', 'daguanghua', 'daguanhuagaozhong', 'urumqi daguanghua'],
   }),
-  campus: Object.freeze([
-    [87.4365802, 43.9259934], [87.4385865, 43.9242625], [87.4450774, 43.9289761],
-    [87.4446268, 43.9297951], [87.4431677, 43.9307378], [87.4365802, 43.9259934],
-  ]),
-  track: Object.freeze([
-    [87.440671, 43.927696], [87.441547, 43.928295], [87.441676, 43.928339], [87.441822, 43.928351],
-    [87.441968, 43.928339], [87.442096, 43.928277], [87.442216, 43.928202], [87.442234, 43.928104],
-    [87.442242, 43.927955], [87.442199, 43.927881], [87.441281, 43.927220], [87.441161, 43.927189],
-    [87.440963, 43.927189], [87.440843, 43.927220], [87.440731, 43.927281], [87.440637, 43.927393],
-    [87.440611, 43.927547], [87.440671, 43.927696],
-  ]),
-  aliases: ['大光华', '大光华中学', '大光华高中', '大光华高级中学', '乌鲁木齐大光华', '乌鲁木齐市大光华高级中学',
-    '乌市大光华', '乌昌路2456号', 'daguanhua', 'daguanghua', 'daguanhuagaozhong', 'urumqi daguanghua'],
-});
+  Object.freeze({
+    key: 'school:武汉工程科技学院',
+    name: '武汉工程科技学院',
+    en: 'WUHAN UNIVERSITY OF ENGINEERING SCIENCE',
+    enShort: 'WUHAN UNIV. OF ENGINEERING SCIENCE',
+    address: '江夏区 · 纸坊街熊廷弼街特 8 号',
+    shortAddr: '江夏区 · 熊廷弼街 8 号',
+    lat: 30.3511265, lon: 114.3332432,
+    tz: 'Asia/Shanghai',
+    radiusKm: 0.5,
+    region: '中国 · 湖北 · 武汉市 · 江夏区',
+    override: Object.freeze({
+      zh: '武汉工程科技学院',
+      en: 'WUHAN UNIVERSITY OF ENGINEERING SCIENCE',
+      region: '中国 · 湖北 · 武汉市 · 江夏区',
+    }),
+    campus: Object.freeze([
+      [114.336718, 30.35314], [114.334427, 30.353319], [114.334337, 30.353151], [114.334176, 30.351893],
+      [114.334119, 30.351854], [114.332289, 30.35204], [114.332255, 30.352089], [114.332365, 30.352823],
+      [114.33234, 30.352869], [114.331677, 30.352971], [114.331107, 30.353112], [114.330585, 30.353177],
+      [114.329332, 30.353245], [114.329291, 30.353291], [114.32929, 30.353695], [114.329256, 30.353719],
+      [114.329053, 30.353709], [114.329033, 30.353672], [114.329042, 30.353255], [114.329014, 30.353224],
+      [114.328913, 30.353216], [114.328888, 30.353174], [114.329067, 30.351902], [114.32906, 30.351558],
+      [114.328936, 30.351068], [114.328836, 30.350448], [114.32858, 30.349932], [114.328257, 30.348561],
+      [114.328277, 30.348472], [114.328384, 30.348366], [114.328991, 30.348414], [114.329005, 30.348222],
+      [114.329043, 30.348152], [114.32956, 30.347752], [114.329614, 30.347787], [114.32976, 30.348242],
+      [114.330483, 30.349504], [114.331023, 30.349596], [114.331286, 30.34975], [114.332001, 30.349832],
+      [114.332686, 30.350096], [114.333216, 30.350127], [114.333398, 30.35012], [114.333649, 30.350064],
+      [114.333923, 30.349913], [114.334228, 30.349661], [114.334442, 30.349575], [114.334456, 30.34953],
+      [114.334393, 30.348927], [114.334411, 30.34889], [114.335096, 30.348844], [114.335176, 30.348863],
+      [114.337083, 30.350349], [114.338811, 30.351374], [114.338835, 30.35143], [114.338848, 30.352724],
+      [114.3388, 30.352932], [114.338664, 30.352967], [114.336718, 30.35314],
+    ]),
+    tracks: Object.freeze([
+      Object.freeze([[114.334435, 30.351999], [114.335578, 30.351948], [114.33545, 30.35042], [114.334169, 30.350463], [114.334435, 30.351999]]),
+      Object.freeze([[114.33248, 30.349939], [114.333301, 30.350071], [114.333799, 30.348707], [114.332868, 30.348592], [114.33248, 30.349939]]),
+    ]),
+    nearby: Object.freeze([
+      Object.freeze({ lon: 114.339192, lat: 30.356246, zh: '纸坊东站', en: 'ZHIFANGDONG STATION', tag: '武咸城际', dx: 8, dy: 12, align: 'left' }),
+      Object.freeze({ lon: 114.33688, lat: 30.34725, zh: '大花山', en: 'DAHUA MOUNTAIN', tag: '山体', dx: 12, dy: 12, align: 'left' }),
+      Object.freeze({ lon: 114.319088, lat: 30.347678, zh: '纸坊大街站', en: 'ZHIFANG AVENUE', tag: '地铁 7 号线', dx: 0, dy: 16, align: 'center' }),
+      Object.freeze({ lon: 114.31817, lat: 30.36052, zh: '北华街站', en: 'BEIHUA STREET', tag: '地铁 7 号线', dx: 10, dy: -10, align: 'left' }),
+      Object.freeze({ lon: 114.32265, lat: 30.33415, zh: '青龙山森林公园', en: 'QINGLONG MT. FOREST PARK', tag: '国家森林公园', dx: 10, dy: 14, align: 'left' }),
+      Object.freeze({ lon: 114.343264, lat: 30.360343, zh: '大花山运动中心', en: 'DAHUASHAN SPORTS CENTRE', tag: '运动中心', dx: 10, dy: 10, align: 'left' }),
+    ]),
+    aliases: ['武汉工程科技学院', '武汉工程科技学院江夏校区', '武汉工程科技大学', '武汉工程科技学院南1门', '武汉工程科技学院东门',
+      '武汉工程科技学院南门', '熊廷弼街特8号', '熊廷弼街8号', '江夏学院', 'wues', 'wuhan university of engineering science',
+      'wuhan university of engineering science school', 'wuhangongchengkejixueyuan', 'wggcxy', 'wgkjxy'],
+  }),
+]);
+const FOCUS_SCHOOL = FOCUS_SCHOOLS[0];
+function focusSchoolAt(lat, lon, place) {
+  let best = null, bestD = Infinity;
+  for (const S of FOCUS_SCHOOLS) {
+    const d = haversineKm(lat, lon, S.lat, S.lon);
+    if (d <= (S.radiusKm || 0.9) && d < bestD) { best = S; bestD = d; }
+  }
+  if (!best && place) {
+    const p = String(place);
+    for (const S of FOCUS_SCHOOLS) if (p.includes(S.name)) { best = S; break; }
+  }
+  return best;
+}
 const DISTRICT_ROWS = URUMQI_DISTRICTS.map((d) => [
   d.lat, d.lon, `乌鲁木齐 · ${d.name}`, d.full, '中国 · 新疆维吾尔自治区 · 乌鲁木齐市',
   [`乌鲁木齐${d.name}`, `乌鲁木齐市${d.name}`, ...d.aliases],
@@ -598,16 +665,19 @@ function resolvePlace(lat, lon, now = new Date()) {
   const land = isLandAt(lat, lon);
   const country = countryAt(lat, lon);
   const onLand = !!country || land;
-  // Priority campus: the OSM campus parcel has no name tag, so nearby tiles
-  // cannot label it. Give the mapped school grounds their verified name here.
-  if (haversineKm(lat, lon, FOCUS_SCHOOL.lat, FOCUS_SCHOOL.lon) <= 0.9) {
-    return {
-      isCity: true, lat, lon, city: null,
-      placeZh: FOCUS_SCHOOL.name, placeEn: FOCUS_SCHOOL.en, short: FOCUS_SCHOOL.name,
-      region: FOCUS_SCHOOL.region, localTime: formatInTZ(now, HOME_DISTRICT.tz),
-      offsetLabel: offsetInTZ(now, HOME_DISTRICT.tz),
-      tz: HOME_DISTRICT.tz, isLand: true,
-    };
+  // Priority campuses: the OSM campus parcels have no name tag, so nearby tiles
+  // cannot label them. Give the mapped school grounds their verified name here.
+  for (const S of FOCUS_SCHOOLS) {
+    if (haversineKm(lat, lon, S.lat, S.lon) <= (S.radiusKm || 0.9)) {
+      const tz = S.tz || HOME_DISTRICT.tz;
+      return {
+        isCity: true, lat, lon, city: null,
+        placeZh: S.name, placeEn: S.en, short: S.name,
+        region: S.region, localTime: formatInTZ(now, tz),
+        offsetLabel: offsetInTZ(now, tz),
+        tz, isLand: true,
+      };
+    }
   }
   // The home coordinate is a named sub-city district. Give it its own label
   // whenever the crosshair is inside the district centre (not just at boot).
@@ -942,7 +1012,7 @@ function showPick(lat, lon, now = new Date(), override = null) {
     if (override.en) p.placeEn = override.en;
     if (override.region) p.region = override.region;
   }
-  state.picked = { lat, lon };
+  state.picked = { lat, lon, kind: override && override.kind ? override.kind : null };
   lastPickArgs = { lat, lon, override };
   if (marker) {
     const dir = latLonToLocalDir(lat, lon, new THREE.Vector3()).normalize();
@@ -2008,7 +2078,7 @@ const POPULAR_SEARCH_KEYS = ['city:北京', 'city:上海', 'country:France', 'se
 // These two stay searchable, but are kept out of the quick-pick / recent list.
 // The school stays searchable, but it is never auto-inserted into quick picks / recent history —
 // the initial location of the app remains the home district (Tianshan), not the school.
-const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', ...URUMQI_DISTRICTS.map((d) => `district:乌鲁木齐 · ${d.name}`), FOCUS_SCHOOL.key]);
+const HIDDEN_SEARCH_KEYS = new Set(['city:乌鲁木齐', ...URUMQI_DISTRICTS.map((d) => `district:乌鲁木齐 · ${d.name}`), ...FOCUS_SCHOOLS.map((s) => s.key)]);
 const SEARCH_RECENT_KEY = 'earth-online-search-recent-v1';
 let CITY_ALIASES_EXTRA = {};
 let SEARCH_ITEMS = [];
@@ -2128,13 +2198,15 @@ function buildSearchIndex() {
       override: { zh, en: en.toUpperCase(), region: sub },
     });
   }
-  // 1c) priority campus: searchable as an alias of the unnamed OSM parcel.
-  searchPush({
-    key: FOCUS_SCHOOL.key, kind: 'school', zh: FOCUS_SCHOOL.name, en: FOCUS_SCHOOL.en,
-    sub: '中国 · 新疆 · 乌鲁木齐 · 新市区 · 乌昌路 2456 号',
-    lat: FOCUS_SCHOOL.lat, lon: FOCUS_SCHOOL.lon, aliases: [...FOCUS_SCHOOL.aliases], rank: 38,
-    override: FOCUS_SCHOOL.override,
-  });
+  // 1c) priority campuses: searchable, but kept out of quick picks/recent history.
+  for (const S of FOCUS_SCHOOLS) {
+    searchPush({
+      key: S.key, kind: 'school', zh: S.name, en: S.en,
+      sub: S.region,
+      lat: S.lat, lon: S.lon, aliases: [...S.aliases], rank: 38,
+      override: S.override,
+    });
+  }
   // 2) countries (Natural Earth 1:50m administratively recognised areas)
   if (GEO_FEATURES) {
     for (const f of GEO_FEATURES) {
@@ -2343,7 +2415,7 @@ function selectSearchItem(item) {
   if (state.zoom < 0.995) setZoom(1, true);
   sfx.search();
   briefing.ensureAutoStart();
-  const override = item.kind === 'coord' ? null : (item.override || { zh: item.zh, en: item.en.toUpperCase(), region: item.sub });
+  const override = item.kind === 'coord' ? null : Object.assign({ kind: item.kind }, item.override || { zh: item.zh, en: item.en.toUpperCase(), region: item.sub });
   startViewTween(clamp(item.lat, -68, 68), item.lon, 1.2, () => { showPick(item.lat, item.lon, new Date(), override); });
 }
 function focusSearch() {
@@ -2593,9 +2665,12 @@ class SignalCapture {
     this._bindLiveControls();
   }
   toggle() { if (this.active) this.exit(); else this.start(); }
+  _inUrumqi(lat = this.target && this.target.lat, lon = this.target && this.target.lon) {
+    return !!URUMQI_FEATURES.length && Number.isFinite(lat) && Number.isFinite(lon) && lat > 42.6 && lat < 45.2 && lon > 86.6 && lon < 89.2;
+  }
   _canPlanar() {
     const t = this.target;
-    return !!URUMQI_FEATURES.length && t.lat > 42.6 && t.lat < 45.2 && t.lon > 86.6 && t.lon < 89.2;
+    return !!t && Number.isFinite(t.lat) && Number.isFinite(t.lon) && Math.abs(t.lat) <= 84 && Math.abs(t.lon) <= 179.9;
   }
   start() {
     if (!initialized || !earthGroup || !this.root) return false;
@@ -2752,8 +2827,11 @@ class SignalCapture {
     const elv = 18 + ((seed * 57) % 24);
     const snr = 15.5 + ((seed * 9) % 9);
     const mag = 1.6 + ((seed * 7) % 4.5);
-    const schoolFocus = haversineKm(lat, lon, FOCUS_SCHOOL.lat, FOCUS_SCHOOL.lon) <= 0.9 || String(place).includes('大光华');
-    this.target = { lat, lon, ground, bearing, finalRange, startRange, code, place, schoolFocus };
+    const schoolMatch = focusSchoolAt(lat, lon, place);
+    const schoolFocus = !!schoolMatch;
+    const kind = (state.picked && state.picked.kind) || 'coord';
+    this.target = { lat, lon, ground, bearing, finalRange, startRange, code, place, latin, kind, schoolFocus };
+    this._school = schoolMatch;
     // Only draw the priority-campus overlay while this target IS the school (or after the user
     // explicitly presses ★校区). A plain Tianshan target must never carry a school tag/pin.
     this._schoolOverlay = schoolFocus;
@@ -2910,19 +2988,31 @@ class SignalCapture {
     if (!this._canPlanar() || !this.v) { this.live = null; return; }
     const fit = this._liveFitZ();
     const sf = !!this.target.schoolFocus;
+    const S = sf && this._school ? this._school : null;
     this.live = {
-      fit, z: sf ? this._liveSchoolZ() : fit, lat: sf ? FOCUS_SCHOOL.lat : this.target.lat, lon: sf ? FOCUS_SCHOOL.lon : this.target.lon,
+      fit, z: S ? this._liveSchoolZ(S) : fit, lat: S ? S.lat : this.target.lat, lon: S ? S.lon : this.target.lon,
       minZ: Math.max(2, fit - 0.6), maxZ: 17.2,
       pointers: new Map(), drag: null, pinch: null, moved: sf, core: false,
       ok: 0, err: 0, loading: 0, failed: false,
       originKey: `${this.target.lat.toFixed(4)},${this.target.lon.toFixed(4)}`,
     };
-    if (this.el && this.el.mapCtl) this.el.mapCtl.classList.remove('off');
+    if (this.el && this.el.mapCtl) {
+      this.el.mapCtl.classList.remove('off');
+      if (this.el.zoomSchool) {
+        const showSchool = !!S || this._inUrumqi();
+        this.el.zoomSchool.style.display = showSchool ? '' : 'none';
+        this.el.zoomSchool.title = S ? `聚焦 ${S.name}（S）` : `聚焦重点校区：${FOCUS_SCHOOL.name}（S）`;
+      }
+    }
     this._livePrefetch();
   }
-  _liveSchoolZ() {
+  _schoolForButton() {
+    if (this.target && this.target.schoolFocus && this._school) return this._school;
+    if (this._inUrumqi()) return FOCUS_SCHOOL;
+    return null;
+  }
+  _liveSchoolZ(S = this._school || FOCUS_SCHOOL) {
     const r = this._plateRect(); if (!r) return 15.2;
-    const S = FOCUS_SCHOOL;
     let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
     for (const [lon, lat] of S.campus) {
       minLon = Math.min(minLon, lon); maxLon = Math.max(maxLon, lon);
@@ -2934,9 +3024,12 @@ class SignalCapture {
     return clamp(Math.log2(scale * 360 / 256), 10, 15.95);
   }
   _liveSchoolFocus() {
+    const S = this._schoolForButton();
     const L = this.live; if (!L || L.failed) return;
+    if (!S) return;
+    this._school = S;
     this._schoolOverlay = true;
-    L.lat = FOCUS_SCHOOL.lat; L.lon = FOCUS_SCHOOL.lon; L.z = this._liveSchoolZ();
+    L.lat = S.lat; L.lon = S.lon; L.z = this._liveSchoolZ(S);
     L.moved = true; L.core = false;
     if (this.el && this.el.planarCanvas) { L.pointers.clear(); L.drag = null; L.pinch = null; }
   }
@@ -2948,20 +3041,29 @@ class SignalCapture {
   }
   _liveFitZ() {
     const r = this._plateRect();
-    if (!r || !this._canPlanar()) return 8.6;
+    if (!r || !this._canPlanar()) return 10.5;
     const lat0 = this.target.lat, lon0 = this.target.lon;
-    const cosLat = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
-    let dx = 0, dy = 0;
-    for (const f of URUMQI_FEATURES) {
-      const rings = f && f.geometry && f.geometry.coordinates;
-      if (!rings) continue;
-      for (const poly of rings) for (const ring of poly) for (const pt of ring) {
-        dx = Math.max(dx, Math.abs(pt[0] - lon0));
-        dy = Math.max(dy, Math.abs(pt[1] - lat0));
+    if (this._inUrumqi() && URUMQI_FEATURES.length) {
+      const cosLat = Math.max(0.2, Math.cos(lat0 * Math.PI / 180));
+      let dx = 0, dy = 0;
+      for (const f of URUMQI_FEATURES) {
+        const rings = f && f.geometry && f.geometry.coordinates;
+        if (!rings) continue;
+        for (const poly of rings) for (const ring of poly) for (const pt of ring) {
+          dx = Math.max(dx, Math.abs(pt[0] - lon0));
+          dy = Math.max(dy, Math.abs(pt[1] - lat0));
+        }
       }
+      const scale = Math.max(24, Math.min((r.halfW - 22) / Math.max(0.001, dx * cosLat), (r.halfH - 42) / Math.max(0.001, dy)));
+      return clamp(Math.log2(scale * cosLat * 360 / 256), 2, 16);
     }
-    const scale = Math.max(24, Math.min((r.halfW - 22) / Math.max(0.001, dx * cosLat), (r.halfH - 42) / Math.max(0.001, dy)));
-    return clamp(Math.log2(scale * cosLat * 360 / 256), 2, 16);
+    // Generic locations: choose a legible regional frame by place type. A city
+    // shows its metropolitan area, a country its whole outline, a sea its basin.
+    const kind = (this.target && this.target.kind) || 'coord';
+    const byKind = { country: 6.0, city: 10.8, district: 11.4, landmark: 11.8, school: 11.2, sea: 5.2, coord: 12.0 };
+    const base = Object.prototype.hasOwnProperty.call(byKind, kind) ? byKind[kind] : 12.0;
+    const fitAdj = Math.log2(Math.max(0.62, Math.min(1.18, Math.min(r.halfW / 330, r.halfH / 300))));
+    return clamp(base + fitAdj, 2, 16);
   }
   _liveTilesIn(x0, y0, w, h) {
     const L = this.live; if (!L || !this.v) return [];
@@ -3050,7 +3152,8 @@ class SignalCapture {
   }
   _liveCore() {
     const L = this.live; if (!L || L.failed) return;
-    L.lat = 43.815; L.lon = 87.60; L.z = Math.min(L.maxZ, Math.max(12.25, L.fit + 3.2));
+    if (this._inUrumqi()) { L.lat = 43.815; L.lon = 87.60; L.z = Math.min(L.maxZ, Math.max(12.25, L.fit + 3.2)); }
+    else { L.lat = this.target.lat; L.lon = this.target.lon; L.z = clamp(Math.max(12.8, L.fit + 3.0), L.minZ, L.maxZ); }
     L.moved = true; L.core = true;
   }
   _liveReady() {
@@ -3152,7 +3255,7 @@ class SignalCapture {
     if (k === '-' || k === '_') { this._liveZoomStep(-0.9); return true; }
     if (k === '0') { this._liveReset(); return true; }
     if (k === 'f') { this._liveFit(); return true; }
-    if (k === 's') { this._liveSchoolFocus(); return true; }
+    if (k === 's') { if (!this._schoolForButton()) return false; this._liveSchoolFocus(); return true; }
     return false;
   }
   // Hand-drawn priority campus overlay. The parcel and running track are real
@@ -3161,7 +3264,7 @@ class SignalCapture {
   _drawSchoolFocus(ctx, t, o) {
     this._schoolHit = null;
     const { x0, y0, w, h, cx, cy, mobile, sx, sy } = o;
-    const S = FOCUS_SCHOOL;
+    const S = o.school || this._school || FOCUS_SCHOOL;
     const TAU = Math.PI * 2;
     const pts = S.campus.map(([lon, lat]) => [sx(lon), sy(lat)]);
     let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
@@ -3203,14 +3306,17 @@ class SignalCapture {
         ctx.beginPath(); ctx.moveTo(X, by0); ctx.lineTo(X + bh, by1); ctx.stroke();
       }
       ctx.restore();
-      // real running track (OSM leisure=pitch)
-      const tr = S.track.map(([lon, lat]) => [sx(lon), sy(lat)]);
-      trace(tr);
-      ctx.save();
-      ctx.fillStyle = 'rgba(255,228,166,.15)'; ctx.fill();
-      ctx.shadowColor = 'rgba(255,168,78,.95)'; ctx.shadowBlur = 8;
-      ctx.strokeStyle = 'rgba(255,242,206,.95)'; ctx.lineWidth = mobile ? 1 : 1.3; ctx.stroke();
-      ctx.restore();
+      // real sports pitches / running tracks (OSM leisure=pitch)
+      const tracks = S.tracks || (S.track ? [S.track] : []);
+      for (const track of tracks) {
+        const tr = track.map(([lon, lat]) => [sx(lon), sy(lat)]);
+        trace(tr);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,228,166,.15)'; ctx.fill();
+        ctx.shadowColor = 'rgba(255,168,78,.95)'; ctx.shadowBlur = 8;
+        ctx.strokeStyle = 'rgba(255,242,206,.95)'; ctx.lineWidth = mobile ? 1 : 1.3; ctx.stroke();
+        ctx.restore();
+      }
       // campus boundary: warm glow + moving dashed hairline
       ctx.save(); trace(pts); ctx.lineJoin = 'round';
       ctx.shadowColor = 'rgba(255,152,56,.95)'; ctx.shadowBlur = 15;
@@ -3262,7 +3368,7 @@ class SignalCapture {
     const tagSz = mobile ? 6.6 : 7.6;
     const addrSz = mobile ? 6.5 : 8;
     const tagTxt = mobile ? '★ 重点校区' : '★ 重点校区 / PRIORITY CAMPUS';
-    const addrTxt = mobile ? '乌昌路 2456 号' : S.address;
+    const addrTxt = mobile ? (S.shortAddr || S.address) : S.address;
     const enTxt = mobile ? S.enShort : S.en;
     ctx.save();
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -3333,13 +3439,128 @@ class SignalCapture {
     ctx.fillText(enTxt, lx + 14, ly + enTop);
     ctx.restore();
     this._schoolHit = { x: lx, y: ly, w: bw2, h: bh2, ax, ay, big };
+    this._drawNearbyPOIs(ctx, t, o, S, this._schoolHit);
+  }
+  // Nearby landmarks around a priority campus: real OSM/Baidu-verified POIs,
+  // projected with the same live or fallback transform as the school itself.
+  _drawNearbyPOIs(ctx, t, o, S, hit) {
+    if (!S.nearby || !S.nearby.length) return;
+    const { x0, y0, w, h, mobile, sx, sy } = o;
+    const TAU = Math.PI * 2;
+    const placed = [];
+    ctx.save();
+    ctx.textBaseline = 'alphabetic';
+    for (const p of S.nearby) {
+      const X = sx(p.lon), Y = sy(p.lat);
+      if (X < x0 + 16 || X > x0 + w - 16 || Y < y0 + 48 || Y > y0 + h - 34) continue;
+      const dist = haversineKm(S.lat, S.lon, p.lat, p.lon);
+      if (mobile && dist > 1.5) continue;
+      if (hit && X > hit.x - 8 && X < hit.x + hit.w + 8 && Y > hit.y - 8 && Y < hit.y + hit.h + 8) continue;
+      if (X > x0 + w - 176 && Y < y0 + 66) continue;
+      const zhSz = mobile ? 8.3 : 10.2, subSz = mobile ? 5.9 : 7;
+      const subTxt = `${p.tag} · ${dist.toFixed(1)} km`;
+      ctx.font = `700 ${zhSz}px ${PLANAR_CN}`;
+      const nw = ctx.measureText(p.zh).width;
+      ctx.font = `500 ${subSz}px ${PLANAR_CN}`;
+      const sw = ctx.measureText(subTxt).width;
+      const bw = Math.min(w - 24, Math.ceil(Math.max(nw, sw) + 18));
+      const bh = mobile ? 25 : 31;
+      const align = p.align || 'left';
+      let bx = align === 'right' ? X + (p.dx ?? -10) - bw
+        : align === 'center' ? X + (p.dx ?? 0) - bw / 2
+          : X + (p.dx ?? 10);
+      let by = Y + (p.dy ?? 10);
+      bx = clamp(bx, x0 + 8, x0 + w - bw - 8);
+      by = clamp(by, y0 + 42, y0 + h - 34 - bh);
+      if (hit && bx < hit.x + hit.w + 5 && bx + bw > hit.x - 5 && by < hit.y + hit.h + 5 && by + bh > hit.y - 5) continue;
+      if (placed.some((r) => bx < r.x + r.w + 4 && bx + bw > r.x - 4 && by < r.y + r.h + 4 && by + bh > r.y - 4)) continue;
+      placed.push({ x: bx, y: by, w: bw, h: bh });
+      // leader hairline + landmark diamond
+      const tx = clamp(X, bx, bx + bw), ty = clamp(Y, by, by + bh);
+      ctx.strokeStyle = 'rgba(255,196,124,.5)'; ctx.lineWidth = 1; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(tx, ty); ctx.stroke();
+      const pulse = (t * 0.62 + (p.lon * 100) % 1) % 1;
+      ctx.strokeStyle = `rgba(255,206,146,${(0.48 * (1 - pulse)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(X, Y, 4 + pulse * 8, 0, TAU); ctx.stroke();
+      ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = 'rgba(255,208,132,.96)'; ctx.fillRect(-2.8, -2.8, 5.6, 5.6); ctx.restore();
+      // dark compact pill
+      this._rr(ctx, bx, by, bw, bh, 3);
+      ctx.fillStyle = 'rgba(9,6,3,.9)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,190,116,.62)'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = 'rgba(255,187,102,.92)'; ctx.fillRect(bx + 1, by + 3, 2, bh - 6);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.font = `700 ${zhSz}px ${PLANAR_CN}`; ctx.fillStyle = '#fff0d8';
+      ctx.fillText(p.zh, bx + 9, by + (mobile ? 10.8 : 13.6));
+      ctx.font = `500 ${subSz}px ${PLANAR_CN}`; ctx.fillStyle = 'rgba(255,196,128,.76)';
+      ctx.fillText(subTxt, bx + 9, by + (mobile ? 20.8 : 25.3));
+    }
+    ctx.restore();
+  }
+  // Compact target plate for non-school locations outside Urumqi, so the map
+  // always names what the live reticle is locked onto (desktop; phones already
+  // have the full mobile readout at the bottom).
+  _drawTargetPlate(ctx, t, info) {
+    if (!info || info.mobile || info.inU) return;
+    if (this._schoolOverlay && this._school) return;
+    const target = this.target || {};
+    const { x0, y0, w } = info;
+    const maxW = Math.min(300, w - 28);
+    const fitText = (txt, maxW2, font) => {
+      ctx.font = font;
+      if (ctx.measureText(txt).width <= maxW2) return txt;
+      let s = txt;
+      while (s.length > 2 && ctx.measureText(s + '…').width > maxW2) s = s.slice(0, -1);
+      return s + '…';
+    };
+    const zhFont = `700 14.5px ${PLANAR_CN}`, enFont = `600 7.4px ${PLANAR_MONO}`;
+    const zhTxt = fitText(target.place || '未知坐标', maxW - 26, zhFont);
+    const enTxt = fitText(String(target.latin || 'WORLD COORDINATE TARGET').toUpperCase(), maxW - 26, enFont);
+    const metaFont = `700 7px ${PLANAR_MONO}`, coordFont = `600 8px ${PLANAR_MONO}`;
+    ctx.font = zhFont; const wZh = ctx.measureText(zhTxt).width;
+    ctx.font = enFont; const wEn = ctx.measureText(enTxt).width;
+    const bw = Math.min(w - 28, Math.ceil(Math.max(wZh, wEn, 186) + 28));
+    const bh = 73, bx = x0 + 14, by = y0 + 48, cut = 7;
+    ctx.save();
+    const card = () => {
+      ctx.beginPath();
+      ctx.moveTo(bx + cut, by); ctx.lineTo(bx + bw, by);
+      ctx.lineTo(bx + bw, by + bh - cut); ctx.lineTo(bx + bw - cut, by + bh);
+      ctx.lineTo(bx, by + bh); ctx.lineTo(bx, by + cut); ctx.closePath();
+    };
+    ctx.save(); card(); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
+    ctx.fillStyle = 'rgba(9,6,3,.9)'; ctx.fill(); ctx.restore();
+    card(); ctx.fillStyle = 'rgba(23,13,6,.58)'; ctx.fill();
+    card(); ctx.strokeStyle = 'rgba(255,194,124,.74)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,187,102,.96)'; ctx.fillRect(bx + 1.5, by + cut + 2, 2.5, bh - cut * 2 - 2);
+    ctx.strokeStyle = 'rgba(255,236,196,.9)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(bx + bw - 8, by + 1); ctx.lineTo(bx + bw - 1, by + 1); ctx.lineTo(bx + bw - 1, by + 8); ctx.stroke();
+    ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    const blink = 0.62 + 0.36 * (0.5 + 0.5 * Math.sin(t * 4.6));
+    ctx.fillStyle = `rgba(255,188,104,${blink.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(bx + 15, by + 13.5, 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.font = metaFont; ctx.fillStyle = 'rgba(255,202,134,.94)';
+    ctx.fillText('TARGET LOCKED · 目标锁定', bx + 22, by + 16.5);
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,202,134,.58)';
+    ctx.fillText('WGS 84', bx + bw - 12, by + 16.5);
+    ctx.textAlign = 'left';
+    ctx.font = zhFont; ctx.fillStyle = '#fff3df';
+    ctx.fillText(zhTxt, bx + 14, by + 36.5);
+    ctx.font = enFont; ctx.fillStyle = 'rgba(255,204,146,.84)';
+    ctx.fillText(enTxt, bx + 14, by + 48.5);
+    ctx.font = coordFont; ctx.fillStyle = 'rgba(255,220,172,.9)';
+    ctx.fillText(`${fmtLat(target.lat)} / ${fmtLon(target.lon)}`, bx + 14, by + 63.5);
+    ctx.textAlign = 'right'; ctx.font = metaFont; ctx.fillStyle = 'rgba(255,192,124,.68)';
+    ctx.fillText(`LOCK ${target.code || '—'}`, bx + bw - 12, by + 63.5);
+    ctx.restore();
   }
   _drawLivePlanar(ctx, t, info, dpr) {
     const L = this.live; if (!L) return false;
     const { mobile, cx, cy, halfW, halfH, x0, y0, w, h } = info;
     const TAU = Math.PI * 2;
     const target = this.target;
-    const inU = this._canPlanar();
+    const inU = this._inUrumqi();
+    this._schoolHit = null;
     const world = 256 * Math.pow(2, L.z);
     const cX = liveLonToX(L.lon), cY = liveLatToY(L.lat);
     const sx = (lon) => cx + (liveLonToX(lon) - cX) * world;
@@ -3593,7 +3814,8 @@ class SignalCapture {
         ctx.fillText(meta.name, X, Y);
       }
     }
-    if (inU && this._schoolOverlay) this._drawSchoolFocus(ctx, t, { x0, y0, w, h, cx, cy, mobile, sx, sy });
+    if (this._schoolOverlay && this._school) this._drawSchoolFocus(ctx, t, { x0, y0, w, h, cx, cy, mobile, sx, sy, school: this._school });
+    else if (!inU) this._drawTargetPlate(ctx, t, info);
     ctx.restore();
 
     // 5) plate frame + corner brackets
@@ -3614,7 +3836,8 @@ class SignalCapture {
     if (!mobile && w >= 430) {
       ctx.font = `500 10.5px ${PLANAR_CN}`;
       ctx.fillStyle = 'rgba(255,222,182,.8)';
-      ctx.fillText(!inU ? '实时地图 · 正解墨卡托投影' : (this._schoolOverlay ? '重点校区 · 乌鲁木齐市大光华高级中学 · 实时缩放' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 33);
+      const schoolTitle = this._schoolOverlay && this._school ? `重点校区 · ${this._school.name} · 实时缩放` : '';
+      ctx.fillText(schoolTitle || (!inU ? '实时地图 · 正解墨卡托投影' : '乌鲁木齐实景地图 · 实时瓦片 · 可缩放'), x0 + 14, y0 + 33);
     }
     ctx.textAlign = 'right';
     ctx.font = `500 ${mobile ? 6.8 : 8.2}px ${PLANAR_MONO}`;
@@ -3707,7 +3930,10 @@ class SignalCapture {
       }
       scale = Math.min((halfW - 22) / Math.max(0.001, dx * cosLat), (halfH - 42) / Math.max(0.001, dy));
     } else {
-      scale = Math.min(halfW, halfH) / 1.9;
+      const kind = (target && target.kind) || 'coord';
+      const byKind = { country: 26, sea: 34, city: 2.6, district: 1.6, landmark: 0.8, school: 0.02, coord: 1.2 };
+      const spanDeg = Object.prototype.hasOwnProperty.call(byKind, kind) ? byKind[kind] : 1.2;
+      scale = Math.min((halfW - 22) / Math.max(0.0001, spanDeg * cosLat), (halfH - 30) / Math.max(0.0001, spanDeg));
     }
     scale = Math.max(24, scale);
     const px = (lon) => cx + (lon - lon0) * cosLat * scale;
@@ -4175,11 +4401,12 @@ class SignalCapture {
     ctx.moveTo(info.cx, info.cy - b - 9); ctx.lineTo(info.cx, info.cy - b - 2);
     ctx.moveTo(info.cx, info.cy + b + 2); ctx.lineTo(info.cx, info.cy + b + 9);
     ctx.stroke();
-    if (info.inU && this._schoolOverlay) {
+    const school = this._schoolOverlay && this._school ? this._school : null;
+    if (school) {
       const sx = (lon) => info.cx + (lon - info.lon0) * info.cosLat * info.scale;
       const sy = (lat) => info.cy - (lat - info.lat0) * info.scale;
-      this._drawSchoolFocus(ctx, t, { x0: info.x0, y0: info.y0, w: info.w, h: info.h, cx: info.cx, cy: info.cy, mobile: info.mobile, sx, sy });
-    }
+      this._drawSchoolFocus(ctx, t, { x0: info.x0, y0: info.y0, w: info.w, h: info.h, cx: info.cx, cy: info.cy, mobile: info.mobile, sx, sy, school });
+    } else if (!info.inU) this._drawTargetPlate(ctx, t, info);
     ctx.restore();
   }
   _wave(t, amp) {
